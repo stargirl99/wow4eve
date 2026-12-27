@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WoW Forever (16001) — Secret-Value Limit-Test Addons</title>
+<style>
+  :root {
+    --bg: #07080d;
+    --panel: #0e111a;
+    --panel-2: #151a27;
+    --border: #252d42;
+    --text: #e6ebf5;
+    --muted: #8a97b2;
+    --emerald: #29d68f;
+    --cyan: #38bdf8;
+    --crimson: #f43f5e;
+    --violet: #c084fc;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(circle at 20% 0%, #141a2b 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    min-height: 100vh;
+  }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  a { color: var(--cyan); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  .shell {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 24px 20px 44px;
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 20px;
+  }
+  .kicker {
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    color: var(--emerald);
+    margin-bottom: 6px;
+  }
+  h1 {
+    margin: 0 0 6px;
+    font-size: 24px;
+    letter-spacing: -0.02em;
+  }
+  .lead {
+    margin: 0;
+    max-width: 740px;
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.55;
+  }
+  .gh-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 13px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .gh-link:hover { border-color: var(--cyan); text-decoration: none; }
+
+  /* Addon Selector Cards */
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  @media (max-width: 900px) { .cards { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    cursor: pointer;
+    transition: border-color 120ms, transform 120ms, background 120ms;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .card:hover { border-color: #445478; transform: translateY(-1px); }
+  .card.active {
+    background: #121726;
+    border-color: var(--cyan);
+    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25);
+  }
+  .card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .card-title { font-size: 16px; font-weight: 700; }
+  .pill {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 3px;
+    letter-spacing: 0.05em;
+  }
+  .p-raid { color: var(--emerald); background: rgba(41, 214, 143, 0.13); border: 1px solid rgba(41, 214, 143, 0.35); }
+  .p-calc { color: var(--cyan); background: rgba(56, 189, 248, 0.13); border: 1px solid rgba(56, 189, 248, 0.35); }
+  .p-pvp  { color: #fda4af; background: rgba(244, 63, 94, 0.14); border: 1px solid rgba(244, 63, 94, 0.4); }
+  .card-desc {
+    margin: 0;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .card-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    padding-top: 8px;
+    border-top: 1px solid #1c2233;
+  }
+
+  /* Live Embedded Stage */
+  .stage-wrap {
+    background: #06070c;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65);
+  }
+  .stage-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .stage-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .btn-sm {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 5px 10px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .btn-sm:hover { border-color: var(--cyan); text-decoration: none; }
+
+  iframe#stage {
+    width: 100%;
+    height: 760px;
+    border: 0;
+    display: block;
+    background: #07080d;
+  }
+
+  /* Footer notes for WoW Forever players */
+  .notes {
+    margin-top: 20px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  @media (max-width: 820px) { .notes { grid-template-columns: 1fr; } }
+  .note-box {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.55;
+  }
+  .note-box h3 {
+    margin: 0 0 6px;
+    font-size: 13px;
+    color: var(--text);
+  }
+  code {
+    background: #141926;
+    color: #cbd5e1;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 11px;
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div>
+      <div class="kicker mono">WOW FOREVER (INTERFACE 16001 / CAMELOT) // ZERO-BRANCH ADDON LAB</div>
+      <h1>Secret-Value Compositor Addons</h1>
+      <p class="lead">
+        Theoretical combat addons engineered for WoW Forever's 12.0 secret-value sandbox.
+        Zero Lua arithmetic, comparisons, or <code>if</code> statements on restricted values — all logic runs
+        inside C++ <code>C_CurveUtil</code> step curves, masked <code>StatusBar</code> geometry,
+        <code>SetAlphaFromBoolean</code>, GPU additive blending, <code>Blizzard_AuraContainer</code>, and <code>C_LossOfControl</code>.
+      </p>
+    </div>
+    <a class="gh-link mono" href="https://github.com/stargirl99/wow4eve" target="_blank" rel="noopener">
+      GitHub Repo &amp; Lua Source ↗
+    </a>
+  </header>
+
+  <div class="cards" id="cardGrid">
+    <div class="card active" data-key="sixth" onclick="selectDemo('sixth')">
+      <div>
+        <div class="card-top">
+          <span class="card-title">SixthSense</span>
+          <span class="pill p-pvp mono">PVP ADVANTAGE</span>
+        </div>
+        <p class="card-desc">
+          GPU additive-blend focus-fire counter (screen edges heat up as more enemies target you),
+          anti-fake-cast interrupt coach (ignores &lt;35% bait casts), cross-unit healer-stun kill window,
+          and nameplate execute/purge beacons.
+        </p>
+      </div>
+      <div class="card-foot mono">
+        <span style="color:#fda4af">Click to test 5v5 Arena</span>
+        <a href="SixthSense/preview/pvp_radar.html" target="_blank" onclick="event.stopPropagation()">Fullscreen ↗</a>
+      </div>
+    </div>
+
+    <div class="card" data-key="spectre" onclick="selectDemo('spectre')">
+      <div>
+        <div class="card-top">
+          <span class="card-title">SpectreHUD</span>
+          <span class="pill p-raid mono">RAID / HEALER / DUEL</span>
+        </div>
+        <p class="card-desc">
+          GPU masked <code>StatusBar</code> subtractor computing <code>Mana% - BossHP%</code> (OOM vs. kill pace)
+          or <code>PlayerHP% - TargetHP%</code> (1v1 duel lead), cast-race comparator, click-castable
+          <code>SecureUnitButtonTemplate</code> triage radar, and Z-order priority cards.
+        </p>
+      </div>
+      <div class="card-foot mono">
+        <span style="color:var(--emerald)">Click to test Cockpit</span>
+        <a href="SpectreHUD/preview/sandbox.html" target="_blank" onclick="event.stopPropagation()">Fullscreen ↗</a>
+      </div>
+    </div>
+
+    <div class="card" data-key="chrono" onclick="selectDemo('chrono')">
+      <div>
+        <div class="card-top">
+          <span class="card-title">ChronoPulse</span>
+          <span class="pill p-calc mono">ANALOG CALCULUS</span>
+        </div>
+        <p class="card-desc">
+          24-sample rolling secret EKG waveform, 2-second first-derivative velocity bar (<code>-dH/dt</code>
+          tank spikes vs. <code>+dH/dt</code> heal surges), and a nested orthogonal <code>StatusBar</code>
+          Takens 2D phase-space Time-To-Die crash radar.
+        </p>
+      </div>
+      <div class="card-foot mono">
+        <span style="color:var(--cyan)">Click to test Oscilloscope</span>
+        <a href="ChronoPulse/preview/oscilloscope.html" target="_blank" onclick="event.stopPropagation()">Fullscreen ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="stage-wrap">
+    <div class="stage-bar mono">
+      <span id="stageTitle">LIVE SANDBOX: SixthSense — 5v5 Arena Tactical Radar</span>
+      <div class="stage-actions">
+        <a class="btn-sm" id="btnSource" href="https://github.com/stargirl99/wow4eve/tree/main/SixthSense" target="_blank" rel="noopener">Lua Source ↗</a>
+        <a class="btn-sm" id="btnFull" href="SixthSense/preview/pvp_radar.html" target="_blank" rel="noopener">Open Fullscreen ↗</a>
+      </div>
+    </div>
+    <iframe id="stage" src="SixthSense/preview/pvp_radar.html" title="Interactive SecretValue Sandbox"></iframe>
+  </div>
+
+  <div class="notes">
+    <div class="note-box">
+      <h3>Testing the Actual Lua Addons in WoW Forever</h3>
+      Copy any folder (<code>SixthSense/</code>, <code>SpectreHUD/</code>, <code>ChronoPulse/</code>, or the base
+      <a href="https://github.com/stargirl99/wow4eve/tree/main/PhantomLogic" target="_blank" rel="noopener"><code>PhantomLogic/</code></a> circuit engine)
+      into <code>_forever_/Interface/AddOns/</code>. Every addon ships with a <code>_Forever.toc</code> targeting
+      <code>Interface: 16001</code> and <code>AllowLoadGameType: standard, camelot</code>.
+    </div>
+    <div class="note-box">
+      <h3>Strict Secret-Value Enforcement in Every Web Demo</h3>
+      All three interactive demos run inside a JavaScript <code>Proxy</code> <code>SecretBox</code> that throws
+      <code>SecretValueError</code> on any addon-side read, comparison, or arithmetic — mirroring WoW 12.0/Forever's
+      runtime taint rules. Hit the red <b>Test Illegal ...</b> button inside any sandbox to see it trigger live.
+    </div>
+  </div>
+</div>
+
+<script>
+const DEMOS = {
+  sixth: {
+    title: "LIVE SANDBOX: SixthSense — 5v5 Arena Tactical Radar",
+    src: "SixthSense/preview/pvp_radar.html",
+    repo: "https://github.com/stargirl99/wow4eve/tree/main/SixthSense",
+  },
+  spectre: {
+    title: "LIVE SANDBOX: SpectreHUD — Raid / Healer / Duel Cockpit",
+    src: "SpectreHUD/preview/sandbox.html",
+    repo: "https://github.com/stargirl99/wow4eve/tree/main/SpectreHUD",
+  },
+  chrono: {
+    title: "LIVE SANDBOX: ChronoPulse — Secret EKG & Takens 2D TTD Radar",
+    src: "ChronoPulse/preview/oscilloscope.html",
+    repo: "https://github.com/stargirl99/wow4eve/tree/main/ChronoPulse",
+  },
+};
+
+function selectDemo(key) {
+  const d = DEMOS[key];
+  if (!d) return;
+  document.querySelectorAll(".card").forEach((c) => {
+    c.classList.toggle("active", c.dataset.key === key);
+  });
+  document.getElementById("stage").src = d.src;
+  document.getElementById("stageTitle").textContent = d.title;
+  document.getElementById("btnFull").href = d.src;
+  document.getElementById("btnSource").href = d.repo;
+}
+</script>
+</body>
+</html>

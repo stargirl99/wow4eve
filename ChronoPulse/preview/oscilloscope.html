@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ChronoPulse — Secret-Value Analog Calculus & Takens 2D Phase Radar</title>
+<style>
+  :root {
+    --bg: #06080c;
+    --panel: #0d1119;
+    --panel-2: #141a26;
+    --border: #243044;
+    --text: #e2e8f4;
+    --muted: #7c8ba6;
+    --cyan: #38bdf8;
+    --emerald: #29d68f;
+    --amber: #f59e24;
+    --crimson: #f43f5e;
+    --mask: #090c12;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(circle at 25% 0%, #111c2d 0%, var(--bg) 62%);
+    color: var(--text);
+    font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    min-height: 100vh;
+    padding: 24px;
+  }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .layout {
+    max-width: 1120px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 560px 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+  @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } }
+
+  /* Simulated WoW Forever HUD */
+  .hud {
+    background: #070a10;
+    border: 1px solid #30415c;
+    border-radius: 8px;
+    padding: 14px;
+    box-shadow: 0 22px 60px rgba(0,0,0,0.7);
+  }
+  .hud-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .pill {
+    color: var(--cyan);
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    padding: 2px 7px;
+    border-radius: 3px;
+    font-weight: 700;
+  }
+  .hud-grid {
+    display: grid;
+    grid-template-columns: 1fr 228px;
+    gap: 14px;
+  }
+  @media (max-width: 600px) { .hud-grid { grid-template-columns: 1fr; } }
+
+  .sec-title {
+    font-size: 10px;
+    letter-spacing: 0.07em;
+    color: var(--muted);
+    margin-bottom: 5px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  /* 24-Sample Rolling EKG Oscilloscope */
+  .ekg-box {
+    height: 158px;
+    background: #05070c;
+    border: 1px solid var(--border);
+    padding: 4px;
+    display: grid;
+    grid-template-columns: repeat(24, 1fr);
+    gap: 2px;
+    align-items: end;
+    position: relative;
+  }
+  .ekg-box::before, .ekg-box::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0;
+    border-top: 1px dashed rgba(124, 139, 166, 0.16);
+    pointer-events: none;
+  }
+  .ekg-box::before { top: 33%; }
+  .ekg-box::after  { top: 66%; }
+  .ekg-col {
+    height: 100%;
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+  }
+  .ekg-fill {
+    width: 100%;
+    height: 0%;
+    background: var(--cyan);
+    position: relative;
+    transition: height 90ms linear;
+  }
+  .ekg-crest {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: #ecfeff;
+    box-shadow: 0 0 6px var(--cyan);
+  }
+
+  /* First-Derivative Velocity Bar (-dH/dt and +dH/dt) */
+  .vel-wrap { margin-top: 12px; }
+  .vel-box {
+    background: var(--mask);
+    border: 1px solid var(--border);
+    height: 44px;
+    display: grid;
+    grid-template-rows: 1fr 1fr;
+    overflow: hidden;
+  }
+  .vel-rail {
+    position: relative;
+    overflow: hidden;
+  }
+  .vel-rail + .vel-rail { border-top: 1px solid #1c2434; }
+  .vel-val, .vel-mask {
+    position: absolute;
+    top: 0; left: 0; bottom: 0;
+    width: 0%;
+    transition: width 90ms linear;
+  }
+  .vel-dmg .vel-val  { background: var(--crimson); z-index: 1; }
+  .vel-dmg .vel-mask { background: var(--mask);    z-index: 2; }
+  .vel-heal .vel-val  { background: var(--emerald); z-index: 1; }
+  .vel-heal .vel-mask { background: var(--mask);    z-index: 2; }
+  .vel-tag {
+    position: relative;
+    z-index: 4;
+    font-size: 9px;
+    letter-spacing: 0.06em;
+    padding: 4px 6px;
+    color: rgba(255,255,255,0.75);
+    text-shadow: 0 1px 2px #000;
+  }
+
+  /* 2D Takens Phase-Space Radar (Nested Orthogonal StatusBar Plotter) */
+  .phase-box {
+    width: 228px;
+    height: 228px;
+    position: relative;
+    background: #05070c;
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .phase-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .axis-lbl {
+    position: absolute;
+    font-size: 9px;
+    letter-spacing: 0.05em;
+    color: rgba(203, 213, 225, 0.7);
+    pointer-events: none;
+  }
+  /* Nested Orthogonal StatusBar geometry:
+     barX sets width=X%, col anchors LEFT to barX's right edge,
+     barY inside col sets height=Y%, dot anchors to barY's top edge. */
+  .probe-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .probe-bar-x {
+    position: absolute;
+    top: 0; bottom: 0; left: 0;
+    width: 0%;
+    transition: width 120ms linear;
+  }
+  .probe-col {
+    position: absolute;
+    top: 0; bottom: 0; right: 0;
+    width: 0;
+  }
+  .probe-bar-y {
+    position: absolute;
+    bottom: 0; left: 0;
+    width: 2px;
+    height: 0%;
+    transition: height 120ms linear;
+  }
+  .probe-dot {
+    position: absolute;
+    top: 0; left: 0;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  /* Right Controls */
+  .ctrl {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+  }
+  h1 { margin: 0 0 6px; font-size: 18px; }
+  .sub { font-size: 12px; color: var(--muted); line-height: 1.5; margin: 0 0 14px; }
+  .btn-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  button {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 9px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+  }
+  button:hover { border-color: var(--cyan); }
+  button.hit  { border-color: rgba(244, 63, 94, 0.55); color: #fda4af; }
+  button.heal { border-color: rgba(41, 214, 143, 0.55); color: #6ee7b7; }
+  button.on   { background: rgba(56, 189, 248, 0.16); border-color: var(--cyan); color: #bae6fd; }
+  .legend {
+    font-size: 11px;
+    line-height: 1.55;
+    color: #b7c3da;
+    background: #080b12;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 10px;
+    margin-bottom: 12px;
+  }
+  .audit {
+    background: #080b12;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 10px;
+    font-size: 11px;
+  }
+  .log {
+    margin-top: 8px;
+    max-height: 100px;
+    overflow-y: auto;
+    border-top: 1px solid #1b2434;
+    padding-top: 6px;
+    color: #9fb0cc;
+    line-height: 1.45;
+  }
+  .err { color: var(--crimson); }
+  .ok  { color: var(--emerald); }
+</style>
+</head>
+<body>
+<div class="layout">
+  <!-- LIVE SIMULATED WOW FOREVER HUD -->
+  <div class="hud">
+    <div class="hud-top mono">
+      <span>CHRONOPULSE // SECRET ANALOG CALCULUS</span>
+      <span class="pill" id="sampleCounter">TICKS: 0</span>
+    </div>
+
+    <div class="hud-grid">
+      <div>
+        <div class="sec-title mono">
+          <span>6s SECRET EKG WAVEFORM [H(t)]</span>
+          <span>24 VERTICAL BARS</span>
+        </div>
+        <div class="ekg-box" id="ekgBox"></div>
+
+        <div class="vel-wrap">
+          <div class="sec-title mono">
+            <span>2s DERIVATIVE VELOCITY [dH/dt]</span>
+            <span>H(t-2s) vs H(t)</span>
+          </div>
+          <div class="vel-box mono">
+            <div class="vel-rail vel-dmg">
+              <div class="vel-val" id="velDmgVal"></div>
+              <div class="vel-mask" id="velDmgMask"></div>
+              <div class="vel-tag">-dH/dt DAMAGE SPIKE</div>
+            </div>
+            <div class="vel-rail vel-heal">
+              <div class="vel-val" id="velHealVal"></div>
+              <div class="vel-mask" id="velHealMask"></div>
+              <div class="vel-tag">+dH/dt HEAL SURGE</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-title mono">
+          <span>TAKENS PHASE [H(t-2s), H(t)]</span>
+          <span>2D TTD</span>
+        </div>
+        <div class="phase-box" id="phaseBox">
+          <!-- Static survival envelope geometry (drawn once, zero Lua math) -->
+          <svg class="phase-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+            <!-- Above diagonal y > x: RECOVERING (emerald) -->
+            <polygon points="0,100 0,0 100,0" fill="rgba(41,214,143,0.12)" />
+            <!-- Between y = x and y = 0.5x: BLEEDING (amber) -->
+            <polygon points="0,100 100,0 100,50" fill="rgba(245,158,36,0.13)" />
+            <!-- Below y = 0.5x: LOST >50% IN 2s -> TTD < 2s LETHAL CRASH (crimson) -->
+            <polygon points="0,100 100,50 100,100" fill="rgba(244,63,94,0.28)" />
+            <!-- Grid lines -->
+            <line x1="50" y1="0" x2="50" y2="100" stroke="rgba(148,163,184,0.18)" stroke-width="0.6" />
+            <line x1="0" y1="50" x2="100" y2="50" stroke="rgba(148,163,184,0.18)" stroke-width="0.6" />
+            <!-- Stable diagonal y = x -->
+            <line x1="0" y1="100" x2="100" y2="0" stroke="rgba(56,189,248,0.6)" stroke-width="0.8" stroke-dasharray="2.5,2" />
+            <!-- Lethal boundary y = 0.5x (TTD = 2.0s) -->
+            <line x1="0" y1="100" x2="100" y2="50" stroke="rgba(244,63,94,0.85)" stroke-width="0.9" />
+          </svg>
+          <div class="axis-lbl mono" style="top:5px;left:6px;color:#6ee7b7">HEALING (y &gt; x)</div>
+          <div class="axis-lbl mono" style="bottom:6px;right:6px;color:#fda4af;font-weight:700">TTD &lt; 2s CRASH</div>
+          <div class="axis-lbl mono" style="bottom:6px;left:6px">0%</div>
+          <div class="axis-lbl mono" style="top:46%;right:5px;color:#fcd34d">BLEED</div>
+          <div id="probeRoot"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: INTERACTIVE COMBAT DIRECTOR + STRICT SECRET SANDBOX -->
+  <div class="ctrl">
+    <h1>ChronoPulse Live Oscilloscope</h1>
+    <p class="sub">
+      Computes a <b>rolling 6s medical EKG</b>, <b>first derivative (<code>dH/dt</code>)</b>, and a
+      <b>chaos-theory 2D Time-To-Die trajectory</b> purely by storing opaque <code>SecretBox</code> handles
+      in a ring buffer and passing them to nested vertical/horizontal progress bars. Zero Lua math.
+    </p>
+
+    <div class="btn-grid">
+      <button class="hit" onclick="triggerBuster()">Tank Buster (-38% HP)</button>
+      <button class="heal" onclick="triggerBigHeal()">Emergency Heal (+52%)</button>
+      <button class="hit" onclick="triggerDoubleTap()">Lethal Crash Spiral</button>
+      <button id="bleedBtn" onclick="toggleBleed()">Boss Bleed DoT: OFF</button>
+      <button id="hotBtn" onclick="toggleHot()">Healer HoTs: ON</button>
+      <button id="autoBtn" class="on" onclick="toggleAuto()">Auto Boss Fight: ON</button>
+    </div>
+
+    <div class="legend mono">
+      <b>How to read the 2D Takens Phase Radar (right box):</b><br>
+      • <b>X-axis</b> = HP 2 seconds ago &nbsp;|&nbsp; <b>Y-axis</b> = HP right now<br>
+      • Riding the <b>cyan diagonal</b> = damage &amp; healing balanced<br>
+      • Shooting <b>above diagonal (green)</b> = big heal recovery<br>
+      • Diving into the <b>red wedge (y &lt; 0.5x)</b> = lost &gt;50% of HP in 2s → <b>die in &lt;2s if unhealed</b>
+    </div>
+
+    <div class="audit mono">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span class="ok">SECRETBOX SANDBOX: 0 VIOLATIONS</span>
+        <button class="hit" style="padding:3px 8px;font-size:10px" onclick="testIllegalDerivative()">
+          Test Illegal (H_prev - H_now)
+        </button>
+      </div>
+      <div class="log" id="logBox"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// === STRICT SECRETVALUE SANDBOX ===
+const ENGINE_KEY = Symbol("BlizzardEngine");
+
+class SecretValueError extends Error {
+  constructor(msg) { super(msg); this.name = "SecretValueError"; }
+}
+
+function makeSecret(raw) {
+  const box = { [ENGINE_KEY]: raw };
+  return new Proxy(box, {
+    get(target, prop) {
+      if (prop === ENGINE_KEY) return target[ENGINE_KEY];
+      if (prop === Symbol.toPrimitive) {
+        return () => { throw new SecretValueError("attempt to perform arithmetic/comparison on a secret value"); };
+      }
+      throw new SecretValueError(`attempt to read '${String(prop)}' on a secret value`);
+    }
+  });
+}
+
+function unwrapEngine(v) {
+  return (v && typeof v === "object" && ENGINE_KEY in v) ? v[ENGINE_KEY] : v;
+}
+
+// Engine-only widget sinks (the ONLY code permitted to unwrap SecretBox)
+const EngineSink = {
+  setVerticalBar(el, secretFrac, tintByHp = false) {
+    const val = Math.max(0, Math.min(1, Number(unwrapEngine(secretFrac))));
+    el.style.height = (val * 100).toFixed(2) + "%";
+    if (tintByHp) {
+      el.style.background = val < 0.30 ? "#f43f5e" : (val < 0.65 ? "#f59e24" : "#38bdf8");
+    }
+  },
+  setHorizontalBar(el, secretFrac) {
+    const val = Math.max(0, Math.min(1, Number(unwrapEngine(secretFrac))));
+    el.style.width = (val * 100).toFixed(2) + "%";
+  },
+  setNested2DProbe(probe, secretX, secretY) {
+    const x = Math.max(0, Math.min(1, Number(unwrapEngine(secretX))));
+    const y = Math.max(0, Math.min(1, Number(unwrapEngine(secretY))));
+    probe.barX.style.width = (x * 100).toFixed(2) + "%";
+    probe.barY.style.height = (y * 100).toFixed(2) + "%";
+  }
+};
+
+// === BUILD DOM FOR 24-BAR EKG + 6-DOT NESTED 2D COMET ===
+const SAMPLE_COUNT = 24;
+const LAG_STEPS = 8; // 8 * 250ms = 2.0s derivative & Takens lag
+const TRAIL_COUNT = 6;
+
+const ekgBox = document.getElementById("ekgBox");
+const ekgBars = [];
+for (let i = 0; i < SAMPLE_COUNT; i++) {
+  const col = document.createElement("div");
+  col.className = "ekg-col";
+  const fill = document.createElement("div");
+  fill.className = "ekg-fill";
+  fill.style.opacity = String((0.28 + 0.72 * ((i + 1) / SAMPLE_COUNT)).toFixed(2));
+  fill.innerHTML = '<div class="ekg-crest"></div>';
+  col.appendChild(fill);
+  ekgBox.appendChild(col);
+  ekgBars.push(fill);
+}
+
+const probeRoot = document.getElementById("probeRoot");
+const probes = [];
+for (let i = TRAIL_COUNT - 1; i >= 0; i--) {
+  const isHead = (i === 0);
+  const size = isHead ? 10 : Math.max(4, 10 - i);
+  const layer = document.createElement("div");
+  layer.className = "probe-layer";
+  layer.innerHTML = `
+    <div class="probe-bar-x">
+      <div class="probe-col">
+        <div class="probe-bar-y">
+          <div class="probe-dot" style="
+            width:${size}px;height:${size}px;
+            background:${isHead ? '#fde047' : '#38bdf8'};
+            opacity:${isHead ? 1 : (0.75 * (1 - i / TRAIL_COUNT)).toFixed(2)};
+            box-shadow:${isHead ? '0 0 10px #fde047, 0 0 3px #fff' : '0 0 5px rgba(56,189,248,0.6)'};
+          "></div>
+        </div>
+      </div>
+    </div>
+  `;
+  probeRoot.appendChild(layer);
+  probes[i] = {
+    barX: layer.querySelector(".probe-bar-x"),
+    barY: layer.querySelector(".probe-bar-y"),
+  };
+}
+
+// === ADDON-SIDE SECRET RING BUFFER (STORES OPAQUE HANDLES ONLY) ===
+const ringCap = SAMPLE_COUNT + 16;
+const secretRing = new Array(ringCap).fill(makeSecret(0.92));
+let ringHead = 0;
+
+function ringPush(secretVal) {
+  ringHead = (ringHead + 1) % ringCap;
+  secretRing[ringHead] = secretVal;
+}
+
+function ringLag(lag) {
+  const idx = ((ringHead - lag) % ringCap + ringCap) % ringCap;
+  return secretRing[idx];
+}
+
+// === SIMULATED BOSS ENCOUNTER PHYSICS (ENGINE-SIDE) ===
+let trueHp = 0.92;
+let bleedActive = false;
+let hotActive = true;
+let autoFight = true;
+let ticks = 0;
+
+function logMsg(msg, isErr = false) {
+  const box = document.getElementById("logBox");
+  const d = document.createElement("div");
+  d.className = isErr ? "err" : "";
+  d.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+  box.prepend(d);
+}
+
+function triggerBuster() {
+  trueHp = Math.max(0.05, trueHp - 0.38);
+  logMsg("BOSS: Tank Buster hits for -38% HP! Watch 2D comet dive.");
+}
+
+function triggerBigHeal() {
+  trueHp = Math.min(1.0, trueHp + 0.52);
+  logMsg("HEALER: Lay on Hands (+52% HP) -> comet whips into RECOVERY zone.");
+}
+
+function triggerDoubleTap() {
+  trueHp = Math.max(0.06, trueHp * 0.42);
+  bleedActive = true;
+  document.getElementById("bleedBtn").textContent = "Boss Bleed DoT: ON";
+  document.getElementById("bleedBtn").classList.add("on");
+  logMsg("CRISIS: Double-tap + bleed! Comet enters TTD < 2s CRASH wedge.");
+}
+
+function toggleBleed() {
+  bleedActive = !bleedActive;
+  const b = document.getElementById("bleedBtn");
+  b.textContent = "Boss Bleed DoT: " + (bleedActive ? "ON" : "OFF");
+  b.classList.toggle("on", bleedActive);
+}
+
+function toggleHot() {
+  hotActive = !hotActive;
+  const b = document.getElementById("hotBtn");
+  b.textContent = "Healer HoTs: " + (hotActive ? "ON" : "OFF");
+  b.classList.toggle("on", hotActive);
+}
+
+function toggleAuto() {
+  autoFight = !autoFight;
+  const b = document.getElementById("autoBtn");
+  b.textContent = "Auto Boss Fight: " + (autoFight ? "ON" : "OFF");
+  b.classList.toggle("on", autoFight);
+}
+
+function testIllegalDerivative() {
+  const hPrev = ringLag(LAG_STEPS);
+  const hNow  = ringLag(0);
+  try {
+    // Deliberately try to compute dH/dt in addon code:
+    const velocity = hPrev - hNow;
+    logMsg("unexpected: " + velocity);
+  } catch (err) {
+    logMsg(`BLOCKED -> ${err.name}: ${err.message}`, true);
+  }
+}
+
+// === 4Hz TICK (MATCHES WoW C_Timer.NewTicker(0.25)) ===
+function stepSimulation() {
+  ticks++;
+  document.getElementById("sampleCounter").textContent = "TICKS: " + ticks;
+
+  // Simulated boss melee swings + optional auto-director drama
+  let delta = -(0.015 + Math.random() * 0.025);
+  if (bleedActive) delta -= 0.045;
+  if (hotActive)   delta += 0.028;
+
+  if (autoFight) {
+    if (ticks % 22 === 6) {
+      delta -= 0.34;
+      logMsg("AUTO-BOSS: Heavy cleave (-34% HP)");
+    } else if (trueHp < 0.36 && Math.random() < 0.45) {
+      delta += 0.42;
+      logMsg("AUTO-HEALER: Emergency surge (+42% HP)");
+    }
+  }
+  trueHp = Math.max(0.04, Math.min(1.0, trueHp + delta));
+
+  // Addon ONLY receives opaque SecretBox — zero reads below this line!
+  const secretHP = makeSecret(trueHp);
+  ringPush(secretHP);
+
+  // 1) Update 24 vertical StatusBars (EKG)
+  for (let i = 0; i < SAMPLE_COUNT; i++) {
+    const lag = (SAMPLE_COUNT - 1) - i;
+    EngineSink.setVerticalBar(ekgBars[i], ringLag(lag), i === SAMPLE_COUNT - 1);
+  }
+
+  // 2) Update 2-second masked StatusBar first derivative (-dH/dt and +dH/dt)
+  const hPrev = ringLag(LAG_STEPS);
+  const hNow  = ringLag(0);
+  EngineSink.setHorizontalBar(document.getElementById("velDmgVal"),  hPrev);
+  EngineSink.setHorizontalBar(document.getElementById("velDmgMask"), hNow);
+  EngineSink.setHorizontalBar(document.getElementById("velHealVal"),  hNow);
+  EngineSink.setHorizontalBar(document.getElementById("velHealMask"), hPrev);
+
+  // 3) Update 6-dot Takens 2D phase-space comet (H(t-2s), H(t))
+  for (let i = 0; i < TRAIL_COUNT; i++) {
+    const tLag = i;
+    EngineSink.setNested2DProbe(probes[i], ringLag(tLag + LAG_STEPS), ringLag(tLag));
+  }
+}
+
+logMsg("ChronoPulse booted (4Hz secret ring buffer + Takens 2D delay embedding)");
+setInterval(stepSimulation, 250);
+stepSimulation();
+</script>
+</body>
+</html>

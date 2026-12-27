@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: PhantomLogic
+## Notes: Zero-branch compositor logic circuits and priority oracle for WoW Forever secret values
+## Author: April
+## Version: 0.1.0
+## AllowLoadGameType: standard, camelot
+## X-Game: Camelot
+## SavedVariables: PhantomLogicDB
+
+Core.lua
+Gates.lua
+Sensors.lua
+OracleHUD.lua

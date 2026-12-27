@@ -1,0 +1,14 @@
+## Interface: 16001
+## Title: SpectreHUD
+## Notes: Zero-branch combat cockpit: GPU Mana-vs-Boss Pace Subtractor, Cast-Race Comparator, Click-Cast Triage Radar, and Z-Order Priority Oracle
+## Author: April
+## Version: 0.2.0
+## AllowLoadGameType: standard, camelot
+## X-Game: Camelot
+## SavedVariables: SpectreHUDDB
+
+Core.lua
+Compositor.lua
+PaceAndCast.lua
+TriageGrid.lua
+TacticalOracle.lua

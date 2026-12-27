@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: SixthSense
+## Notes: Legal PvP tactical advantage suite: GPU additive focus-fire counter, anti-fake-cast kick coach, cross-unit healer-CC kill window, and nameplate kill-beacons
+## Author: April
+## Version: 0.1.0
+## AllowLoadGameType: standard, camelot
+## X-Game: Camelot
+## SavedVariables: SixthSenseDB
+
+Core.lua
+SniperRadar.lua
+PvPAdvantage.lua

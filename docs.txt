@@ -1,0 +1,851 @@
+WoW Forever — Addon Development Technical Reference
+1. Client Architecture
+
+WoW Forever uses a modern World of Warcraft UI architecture, sharing substantial portions of the Mainline API.
+
+It is not Classic Era and should not be treated as a private server.
+
+Property	Information
+Game type	Camelot (internal client designation)
+Project constant	WOW_PROJECT_CAMELOT
+Reported project ID	18
+Mainline project ID	1
+Classic project ID	2
+Interface version	16001
+Lua version	Modified Lua 5.1
+Addon directory	_forever_
+TOC suffix	_Forever.toc
+
+Forever supports many APIs shared with modern Retail WoW, but not every Retail feature is necessarily available.
+
+The client uses modern addon restrictions, including secret values and restricted execution.
+
+Build identification
+
+The client build can be retrieved with:
+
+select(4, GetBuildInfo())
+
+Relevant historical builds:
+
+1.60.1.69913 — early beta.
+1.60.1.70009 — beta SavedVariables reports changed.
+1.60.1.70338 — project ID 18 recorded.
+1.60.1.71037 — realm-name behavior reportedly changed.
+1.60.1.71139 — live API source recheck, November 29, 2026.
+
+These are historical observations, not guarantees about subsequent patches.
+
+2. Lua Environment
+
+WoW Forever uses modified Lua 5.1.
+
+Unavailable standard Lua functionality includes:
+
+require
+dofile
+loadfile
+io
+os
+_ENV
+goto
+Native // integer division
+Native bitwise operators
+
+Bitwise operations use the bit library.
+
+Examples:
+
+bit.band
+bit.bor
+bit.lshift
+
+The TOC file controls Lua file loading order.
+
+Addon namespace
+
+Each Lua file receives the addon name and namespace:
+
+local addonName, ns = ...
+
+The namespace can hold shared addon state and functions.
+
+3. Addon TOC Structure
+
+Forever-only addons generally use:
+
+## Interface: 16001
+
+Example:
+
+`## Interface: 16001
+
+Title: Example Addon
+Notes: Example WoW Forever addon
+Author: Developer
+Version: 1.0.0
+SavedVariables: ExampleDB
+SavedVariablesPerCharacter: ExampleCharacterDB`
+
+Additional TOC fields include:
+
+IconTexture
+Category
+AddonCompartmentFunc
+X-Family
+X-Game
+
+The reported Forever game designation is Camelot.
+
+Questie has reported support for _Forever.toc filenames.
+
+SavedVariables
+
+SavedVariables are loaded after addon Lua files execute.
+
+The normal initialization sequence is:
+
+Addon Lua files execute.
+SavedVariables become available.
+ADDON_LOADED fires for the addon.
+PLAYER_LOGIN fires after non-load-on-demand addons finish loading.
+
+SavedVariables should be initialized during ADDON_LOADED.
+
+PLAYER_LOGOUT is available for final save-time processing.
+
+4. Modern API Namespaces
+
+Several older global APIs were reported missing on build 69913.
+
+Older API	Modern namespace
+GetSpellInfo	C_Spell.GetSpellInfo
+GetItemInfo	C_Item.GetItemInfo
+GetSpellBookItemName	C_SpellBook.GetSpellBookItemName
+GetTalentInfo	C_Traits
+GetNumTalentTabs	C_Traits
+GetAddOnMetadata	C_AddOns.GetAddOnMetadata
+
+The exact replacement depends on the operation being performed.
+
+Spell information
+
+C_Spell.GetSpellInfo(spellID)
+
+Returns a table containing spell information, including fields such as:
+
+name
+iconID
+castTime
+minRange
+maxRange
+
+The result can be nil if the information has not been loaded.
+
+Related API:
+
+C_Spell.RequestLoadSpellData(spellID)
+
+Relevant event:
+
+SPELL_DATA_LOAD_RESULT
+
+Item information
+
+C_Item.GetItemInfo(itemID)
+
+Returns multiple values, similarly to the older global function.
+
+The result can be nil until item information is cached.
+
+Related API:
+
+C_Item.RequestLoadItemDataByID(itemID)
+
+Relevant event:
+
+ITEM_DATA_LOAD_RESULT
+
+Spellbook
+
+C_SpellBook.GetSpellBookItemName
+
+The older global GetSpellBookItemName was reported missing on the early beta client.
+
+Verify the current function signature and spellbook APIs against the live build.
+
+Talent system
+
+Forever uses the modern trait-based talent architecture.
+
+Relevant namespace:
+
+C_Traits
+
+The older talent-tab APIs should not be assumed available.
+
+5. Secret Values and Restricted Information
+
+WoW Forever uses modern secret-value restrictions.
+
+Restrictions can become active during:
+
+Combat.
+Encounters.
+Challenge modes.
+PvP matches.
+
+A secret value can have a normal Lua type while remaining inaccessible to ordinary Lua operations.
+
+For example, type(value) may report "number" even when the value is secret.
+
+Secret-value detection
+
+issecretvalue(value)
+
+Returns whether the value is secret when the function is available.
+
+Example:
+
+local function IsSecret(value)
+return type(issecretvalue) == "function"
+and issecretvalue(value)
+end
+
+Operations restricted on secret values
+
+Ordinary Lua operations that may fail include:
+
+Arithmetic.
+Comparisons.
+String concatenation.
+Length operations.
+Table-key access.
+Indexing.
+Calling the value as a function.
+
+Secret values can sometimes be stored and passed directly to supported Blizzard APIs and UI widgets.
+
+Supported UI rendering
+
+Examples of widgets that accept certain secret values:
+
+StatusBar:SetValue
+StatusBar:SetMinMaxValues
+StatusBar:SetStatusBarColor
+FontString:SetText
+Region:SetAlpha
+Region:SetAlphaFromBoolean
+Region:SetVertexColor
+Region:SetVertexColorFromBoolean
+C_CurveUtil.EvaluateColorFromBoolean
+
+The exact permitted value types and restrictions depend on the receiving API.
+
+6. Unit Information
+
+Some unit information can become secret during restricted gameplay.
+
+API	Reported behavior
+UnitHealth	Secret number
+UnitHealthMax	Can be secret when restricted
+UnitName	Can be secret
+UnitCanAttack	Reported readable in live documentation
+UnitExists	Reported readable in live documentation
+UnitIsDead	Reported readable
+UnitAffectingCombat	Reported readable
+UnitIsUnit	Can be restricted
+UnitPower	Can be secret
+GetComboPoints	Can be secret
+GetUnitSpeed	May be secret for other units
+
+Secret status can depend on the unit, restriction state and client build.
+
+Health bars
+
+Health values can be passed directly to supported StatusBar methods when the API permits secret values.
+
+This allows health displays without reading the actual numerical health in Lua.
+
+Unit comparisons
+
+UnitIsUnit can be restricted under unit-comparison restrictions.
+
+Avoid assuming that all unit comparison functions have identical access rules.
+
+7. Aura Information
+
+Aura information is subject to combat restrictions.
+
+Potentially restricted information includes:
+
+Aura names.
+Spell IDs.
+Stack counts.
+Duration.
+Expiration time.
+Aura instance IDs.
+Aura filtering results.
+
+Relevant APIs include:
+
+C_UnitAuras.GetAuraDataByIndex
+C_UnitAuras.GetPlayerAuraBySpellID
+C_UnitAuras.GetAuraDataBySpellName
+C_UnitAuras.GetUnitAuraInstanceIDs
+C_UnitAuras.IsAuraFilteredOutByInstanceID
+C_UnitAuras.GetAuraDuration
+
+UNIT_AURA event payloads may also contain restricted information.
+
+Important distinction: inaccessible versus absent
+
+An unsuccessful aura read does not necessarily mean the aura is absent.
+
+A read can:
+
+Return nil.
+Return restricted information.
+Throw an error.
+Be unavailable because of a current gameplay restriction.
+
+Aura trackers benefit from maintaining separate states for:
+
+Aura present.
+Aura absent.
+Aura information unavailable.
+Restriction detection
+
+Relevant API:
+
+C_RestrictedActions.IsAddOnRestrictionActive(Enum.AddOnRestrictionType.Combat)
+
+Other restriction types reported:
+
+Encounter
+ChallengeMode
+PvPMatch
+
+The exact enum and function availability should be checked against the current client.
+
+Error handling
+
+Some aura reads may throw errors when the RequiresUnitAuraAccess precondition is not satisfied.
+
+Protected error handling can be useful for catching these API errors.
+
+A failed read should not automatically clear an existing aura state.
+
+Repeatedly attempting refused reads can also introduce unnecessary overhead.
+
+8. Aura Containers
+
+Forever reportedly includes an AuraContainer system.
+
+Source location:
+
+Interface/AddOns/Blizzard_AuraContainer
+
+Example:
+
+`local container = CreateFrame( "AuraContainer", nil, parent, "CustomAuraContainerTemplate" )
+
+container:SetUnit("target")
+
+container:AddAuraSlot("roots", "HARMFUL|PLAYER", { candidateFilters = { includeSpellIDs = { [339] = true, [1062] = true, } },
+
+initializeFrame = function(button)
+    -- Configure icon, duration and text regions.
+end,
+
+
+})`
+
+Update event example:
+
+container:UpdateAllAuras()
+
+Aura container functionality
+
+Reported methods include:
+
+SetUnit
+AddAuraSlot
+AddAuraGroup
+UpdateAllAuras
+
+Potential filtering options:
+
+includeSpellIDs
+excludeSpellIDs
+maxDuration
+includeDispelTypes
+isFromPlayerOrPlayerPet
+Aura slot and group layouts
+
+AddAuraSlot displays a single matching aura.
+
+AddAuraGroup displays multiple matching auras.
+
+Additional layout options reportedly include:
+
+maxFrameCount
+sortMethod
+layout
+Restrictions
+
+Aura-container frames can become inaccessible to addon Lua during secret aura restrictions.
+
+Frame configuration is generally performed during initialization.
+
+The game handles aura selection and rendering.
+
+These APIs and template names should be verified against the current live client.
+
+9. Aura Duration Objects
+
+Aura duration objects allow the game to render timing information without exposing the underlying duration to ordinary Lua operations.
+
+Relevant API:
+
+C_UnitAuras.GetAuraDuration(unit, auraInstanceID)
+
+StatusBar rendering
+
+StatusBar:SetTimerDuration(
+duration,
+Enum.StatusBarInterpolation.Immediate,
+Enum.StatusBarTimerDirection.RemainingTime
+)
+
+Duration text
+
+C_DurationUtil.CreateDurationTextBinding()
+
+Reported methods:
+
+SetFontString(fs)
+SetDuration(duration)
+Enable()
+
+These approaches are useful for displaying aura countdowns and duration bars.
+
+10. Cooldowns and Charges
+
+Cooldown information may become secret during restricted gameplay.
+
+Relevant APIs:
+
+C_Spell.GetSpellCooldown
+C_Spell.GetSpellCooldownDuration
+C_Spell.GetSpellCharges
+C_Spell.GetSpellChargeDuration
+C_Spell.GetSpellBaseCooldown
+C_Spell.GetSpellCastCount
+C_Spell.IsConsumableSpell
+
+Some of these APIs have restriction-dependent return values.
+
+Duration objects
+
+C_Spell.GetSpellCooldownDuration(spellID, ignoreGCD)
+
+Can provide a duration object suitable for supported Blizzard widgets.
+
+Cooldown widget restrictions
+
+Cooldown:SetCooldown and Cooldown:SetCooldownFromDurationObject have been reported as protected in the relevant Forever environment.
+
+StatusBar-based timer rendering is an alternative worth investigating.
+
+Spell charges
+
+Charge information can also be restricted.
+
+A font string may be able to display a supported secret count directly, depending on the widget and API.
+
+11. Combat Events
+
+The traditional combat log has restrictions.
+
+COMBAT_LOG_EVENT_UNFILTERED is reported restricted.
+
+CombatLogGetCurrentEventInfo() was reported unavailable on Forever.
+
+Potential namespaces mentioned in live documentation:
+
+C_CombatLogSecure
+C_CombatLogInternal
+C_CombatText
+
+Their availability to ordinary addon code has not been established by the cited in-game tests.
+
+Alternative events
+Information	Event
+Player health	UNIT_HEALTH
+Power changes	UNIT_POWER_UPDATE
+Cast started	UNIT_SPELLCAST_START
+Cast stopped	UNIT_SPELLCAST_STOP
+Cast succeeded	UNIT_SPELLCAST_SUCCEEDED
+Cast failed	UNIT_SPELLCAST_FAILED
+Cast interrupted	UNIT_SPELLCAST_INTERRUPTED
+Aura changes	UNIT_AURA
+Combat entered	PLAYER_REGEN_DISABLED
+Combat ended	PLAYER_REGEN_ENABLED
+Encounter started	ENCOUNTER_START
+Encounter ended	ENCOUNTER_END
+Zone changed	ZONE_CHANGED_NEW_AREA
+World entered	PLAYER_ENTERING_WORLD
+
+Unit-specific events can use RegisterUnitEvent where supported.
+
+12. Loss of Control
+
+The C_LossOfControl namespace provides crowd-control information.
+
+Reported functions:
+
+C_LossOfControl.GetActiveLossOfControlDataCountByUnit
+C_LossOfControl.GetActiveLossOfControlDuration
+C_LossOfControl.GetActiveLossOfControlDataByUnit
+
+The count function has been reported readable during combat.
+
+Duration objects can be rendered by supported widgets.
+
+Detailed per-effect information may be secret.
+
+Potential uses:
+
+Root displays.
+Stun timers.
+Fear indicators.
+Crowd-control tracking.
+Target status displays.
+
+Function-specific restrictions should be verified independently.
+
+13. Nameplates
+
+Forever nameplates reportedly have internal aura structures.
+
+Examples observed:
+
+AurasFrame.crowdControlList
+AurasFrame.debuffList
+
+These structures may be restricted and should not be treated as public addon APIs.
+
+Reported nameplate unit property:
+
+plate.unitToken
+
+NAME_PLATE_UNIT_ADDED may fire before all unit information is populated.
+
+Relevant events:
+
+NAME_PLATE_UNIT_ADDED
+NAME_PLATE_UNIT_REMOVED
+
+Nameplate timing and unit-token availability should be tested on the current client.
+
+14. Frames and UI
+
+Forever shares much of the modern Blizzard UI architecture.
+
+Backdrop templates
+
+Example:
+
+local frame = CreateFrame(
+"Frame",
+nil,
+UIParent,
+"BackdropTemplate"
+)
+
+Timers
+
+C_Timer.NewTimer(seconds, callback)
+
+Returns a cancellable timer.
+
+C_Timer.After(seconds, callback)
+
+Schedules a callback without returning a timer handle.
+
+Status bars
+
+Useful methods include:
+
+SetMinMaxValues
+SetValue
+SetStatusBarColor
+SetTimerDuration
+Font strings
+
+Useful methods include:
+
+SetText
+SetTextColor
+SetFont
+SetJustifyH
+SetJustifyV
+Texture coordinates
+
+SetTexCoord(left, right, top, bottom)
+
+Coordinates are fractions from 0 to 1.
+
+15. Protected Frames and Combat Lockdown
+
+InCombatLockdown() reports whether combat lockdown is active.
+
+Protected frame operations may be restricted during combat.
+
+Examples include certain:
+
+Frame visibility changes.
+Frame positioning operations.
+Secure attribute changes.
+Protected action-button modifications.
+
+PLAYER_REGEN_ENABLED fires when combat ends.
+
+Deferred frame modifications can be performed after combat lockdown ends.
+
+Secure templates and protected functionality are part of WoW's UI architecture. Their availability and restrictions depend on the current client implementation.
+
+16. Secure Execution
+
+Secure snippets and restricted execution have had build-dependent behavior.
+
+Build 69913 reportedly lacked loadstring_untainted, affecting secure snippet compilation.
+
+The relevant source file:
+
+RestrictedExecution.lua
+
+This was a beta observation and should not be assumed to describe every later client build.
+
+Secure execution, click-casting and action-bar paging should be evaluated using current client functionality.
+
+17. Chat and Item Links
+
+Relevant APIs:
+
+DEFAULT_CHAT_FRAME:AddMessage
+HandleModifiedItemClick
+SendChatMessage
+C_ChatInfo.SendAddonMessage
+
+ChatFrame_OpenChat and ChatEdit_ActivateChat have been reported to cause protected-action failures in Forever.
+
+pcall does not bypass protected-action restrictions.
+
+Item-link handling can use HandleModifiedItemClick.
+
+18. Sound
+
+Modern sound functionality uses SoundKit IDs.
+
+Example:
+
+PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+
+Reported sound IDs:
+
+Sound	SoundKit	ID
+Checkbox on	IG_MAINMENU_OPTION_CHECKBOX_ON	856
+Checkbox off	IG_MAINMENU_OPTION_CHECKBOX_OFF	857
+Menu opens	IG_MAINMENU_OPEN	850
+Menu closes	IG_MAINMENU_CLOSE	851
+Character tab	IG_CHARACTER_INFO_TAB	841
+Raid warning	RAID_WARNING	8959
+
+The IDs are reported from Blizzard's SoundKit constants.
+
+The modern implementation aliases PlaySound to C_Sound.PlaySound.
+
+19. Map and Waypoints
+
+Relevant modern API:
+
+C_Map.SetUserWaypoint
+
+Uses a UiMapPoint.
+
+C_SuperTrack.SetSuperTrackedUserWaypoint has been reported as a problematic protected call in Forever.
+
+Map functionality should use supported map APIs and appropriate map-point objects.
+
+20. Settings API
+
+The modern Settings API replaces older Interface Options functionality.
+
+Relevant namespace:
+
+Settings
+
+The older InterfaceOptions_AddCategory approach is deprecated in modern WoW UI development.
+
+The Settings API is appropriate for:
+
+Checkboxes.
+Sliders.
+Dropdowns.
+Configuration categories.
+Addon preferences.
+21. Edit Mode
+
+Forever reportedly shares modern Edit Mode functionality.
+
+Relevant APIs and objects:
+
+EventRegistry:RegisterCallback
+EditModeManagerFrame
+EditModeSystemSelectionTemplate
+EditModeMagnetismManager
+EDIT_MODE_LAYOUTS_UPDATED
+
+Relevant callbacks and events:
+
+EditMode.Enter
+EditMode.Exit
+EditMode.SavedLayouts
+EDIT_MODE_LAYOUTS_UPDATED
+Layout information
+
+EditModeManagerFrame:GetActiveLayoutInfo()
+
+Reported layout property:
+
+layoutName
+
+Selection and positioning
+
+The Edit Mode selection template can provide selection visuals.
+
+Relevant methods reported include:
+
+SetSystem
+SetSnapPreviewFrame
+ClearSnapPreviewFrame
+IsSnapEnabled
+ApplyMagnetism
+
+These are implementation details that require current-client verification.
+
+Edit Mode restrictions
+
+Some internal Edit Mode operations are protected or restricted.
+
+Addon frames should avoid manipulating Blizzard's protected Edit Mode state.
+
+Custom positioning interfaces are an alternative.
+
+22. Talent Specializations
+
+Modern specialization APIs include:
+
+C_SpecializationInfo.GetActiveSpecGroup
+C_SpecializationInfo.GetSpecializationInfo
+
+ACTIVE_TALENT_GROUP_CHANGED has been reported as the specialization-change event.
+
+Historical reports indicate GetActiveSpecGroup() returns 1 or 2.
+
+Verify current specialization API availability and return signatures.
+
+23. Game Rules
+
+The C_GameRules namespace provides information about game modes and experience presets.
+
+Reported functions:
+
+C_GameRules.GetCurrentGameModeRecordID()
+C_GameRules.GetActiveGameMode()
+C_GameRules.IsHardcoreActive()
+C_GameRules.IsGameRuleActive(gameRule)
+C_GameRules.GetForeverExperiencePreset()
+
+Related events:
+
+GAME_RULES_CHANGED
+ACTIVE_GAME_MODE_UPDATED
+
+Reported Forever experience preset enum:
+
+Enum.ForeverExperiencePreset.Classic = 0
+Enum.ForeverExperiencePreset.Enhanced = 1
+
+Historical beta terminology used Modern for the Enhanced preset.
+
+These functions distinguish game-mode information from the overall client project ID.
+
+24. Realm Names and Character Identification
+
+Since build 1.60.1.71037, realm-name access has reportedly changed.
+
+Potentially affected APIs:
+
+GetRealmName
+GetNormalizedRealmName
+
+These may return unavailable or unusable values.
+
+Forever has been described as a megaserver environment.
+
+Character identification should not depend on realm-name availability without checking the current client.
+
+25. Built-in Blizzard Systems
+
+Blizzard's Forever-compatible UI files reportedly include:
+
+Blizzard_DamageMeter
+Blizzard_CooldownViewer
+
+Their TOCs include Forever's Camelot game type.
+
+These systems provide native damage-meter and cooldown functionality.
+
+The existence of a Blizzard UI component does not necessarily prevent addons from providing additional functionality where APIs permit it.
+
+26. Useful Development References
+
+Relevant sources and locations:
+
+Blizzard UI source: https://github.com/Gethe/wow-ui-source
+Warcraft Wiki API documentation: https://warcraft.wiki.gg/wiki/World_of_Warcraft_API
+Wowhead: https://www.wowhead.com/
+CurseForge addon projects: https://www.curseforge.com/wow/addons
+GitHub addon source repositories.
+
+Useful Blizzard UI source directories include:
+
+Interface/AddOns/Blizzard_AuraContainer
+Interface/AddOns/Blizzard_DamageMeter
+Interface/AddOns/Blizzard_CooldownViewer
+Interface/AddOns/Blizzard_EditMode
+
+Source mirrors may show newer builds than the installed client.
+
+27. Evidence and Compatibility Notes
+
+Technical claims in this document come from a mixture of Blizzard UI source inspection, API documentation, beta testing and community reports.
+
+These evidence types have different levels of certainty.
+
+Evidence	Meaning
+Official API documentation	Documented API behavior or restrictions
+Blizzard source code	Implementation evidence, not automatically proof of addon accessibility
+Live-client test	Behavior observed on a specific build
+Beta test	Historical behavior that may have changed
+Community report	Useful lead requiring independent verification
+Untested implementation	Example requiring in-game validation
+
+WoW Forever receives client updates, and API restrictions can change.
+
+Historical beta observations should not automatically be treated as permanent limitations.
+
+The current installed client is the final authority for runtime compatibility.

@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: ChronoPulse
+## Notes: Secret-value analog calculus: 24-sample EKG oscilloscope, dH/dt spike velocity subtractor, and Takens 2D delay-embedding TTD radar
+## Author: April
+## Version: 0.1.0
+## AllowLoadGameType: standard, camelot
+## X-Game: Camelot
+## SavedVariables: ChronoPulseDB
+
+Core.lua
+AnalogCalculus.lua
+ChronoHUD.lua

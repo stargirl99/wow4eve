@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SpectreHUD — WoW Forever (16001) SecretValue Compositor Sandbox</title>
+<style>
+  :root {
+    --bg: #08090d;
+    --panel: #0e1118;
+    --panel-2: #141824;
+    --border: #252b3b;
+    --text: #e2e7f0;
+    --muted: #7f8aa3;
+    --emerald: #29d68f;
+    --crimson: #f0384d;
+    --amber: #f59e24;
+    --cyan: #38bdf8;
+    --violet: #c084fc;
+    --mask: #0b0d13;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(circle at 20% 0%, #151829 0%, var(--bg) 60%);
+    color: var(--text);
+    font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    padding: 24px;
+  }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .wrap {
+    max-width: 1120px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 420px 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+  @media (max-width: 900px) { .wrap { grid-template-columns: 1fr; } }
+
+  /* Left: Simulated WoW Forever HUD */
+  .hud-shell {
+    background: #07090e;
+    border: 1px solid #354157;
+    border-radius: 6px;
+    padding: 12px;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65);
+  }
+  .hud-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  .badge-lock {
+    color: var(--crimson);
+    background: rgba(240, 56, 77, 0.14);
+    border: 1px solid rgba(240, 56, 77, 0.45);
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-weight: 700;
+  }
+  .sec-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    margin: 10px 0 4px;
+  }
+
+  /* Module 1: Dual-Rail Masked StatusBar Subtractor */
+  .subtractor {
+    position: relative;
+    height: 30px;
+    background: var(--mask);
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .rail {
+    position: relative;
+    height: 14px;
+    width: 100%;
+    overflow: hidden;
+  }
+  .rail + .rail { border-top: 1px solid #1e2330; }
+  .bar-fill, .bar-mask {
+    position: absolute;
+    top: 0; left: 0; bottom: 0;
+    width: 0%;
+  }
+  .rail-surplus .bar-fill { background: var(--emerald); z-index: 1; }
+  .rail-surplus .bar-mask { background: var(--mask); z-index: 2; }
+  .rail-deficit .bar-fill { background: var(--crimson); z-index: 1; }
+  .rail-deficit .bar-mask { background: var(--mask); z-index: 2; }
+  .needle {
+    position: absolute;
+    top: 0; bottom: 0;
+    width: 2px;
+    z-index: 5;
+    pointer-events: none;
+  }
+  .needle-a { background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
+  .needle-b { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+
+  /* Module 2: Cast-Race Comparator */
+  .race-box {
+    background: var(--mask);
+    border: 1px solid var(--border);
+    padding: 2px;
+    display: grid;
+    gap: 2px;
+  }
+  .cast-track {
+    position: relative;
+    height: 20px;
+    background: #10141f;
+    overflow: hidden;
+  }
+  .cast-fill {
+    position: absolute;
+    top: 0; left: 0; bottom: 0;
+    width: 0%;
+  }
+  .cast-player { background: rgba(56, 189, 248, 0.78); }
+  .cast-target { background: rgba(245, 158, 36, 0.78); }
+  .cast-text {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: 100%;
+    padding: 0 6px;
+    font-size: 11px;
+    font-weight: 600;
+    text-shadow: 0 1px 2px #000;
+  }
+  /* Nested Parent-Child Alpha AND Chain for Kick Window */
+  .gate-stage {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+  }
+  .kick-banner {
+    position: absolute;
+    inset: 0;
+    background: rgba(224, 30, 55, 0.96);
+    border: 1px solid #ffd4da;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #fff;
+  }
+
+  /* Module 3: Z-Order Priority Mux */
+  .mux-host {
+    position: relative;
+    height: 54px;
+    margin-top: 10px;
+    background: #0a0c12;
+    border: 1px solid var(--border);
+  }
+  .mux-card {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px;
+    border: 2px solid transparent;
+  }
+  .mux-icon {
+    width: 36px; height: 36px;
+    border-radius: 3px;
+    display: grid;
+    place-items: center;
+    font-size: 14px;
+    font-weight: 800;
+    border: 1px solid rgba(255,255,255,0.25);
+    flex-shrink: 0;
+  }
+  .mux-title { font-size: 12px; font-weight: 700; }
+  .mux-sub { font-size: 10px; color: #b8c2d8; margin-top: 2px; }
+
+  /* Module 4: Click-Cast Triage Radar */
+  .triage-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+    margin-top: 4px;
+  }
+  .triage-cell {
+    position: relative;
+    height: 50px;
+    background: #0d1018;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    user-select: none;
+    overflow: hidden;
+  }
+  .triage-hp {
+    position: absolute;
+    top: 2px; left: 2px; bottom: 8px;
+    width: 0%;
+    transition: background 80ms;
+  }
+  .triage-cc-bar {
+    position: absolute;
+    left: 2px; bottom: 2px; height: 4px;
+    background: var(--violet);
+    width: 0%;
+  }
+  .triage-halo {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border: 2px solid transparent;
+  }
+  .halo-warn { border-color: var(--amber); }
+  .halo-crit { border-color: var(--crimson); box-shadow: inset 0 0 10px rgba(240, 56, 77, 0.55); }
+  .triage-meta {
+    position: relative;
+    z-index: 3;
+    height: calc(100% - 6px);
+    padding: 4px 5px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    font-size: 10px;
+    text-shadow: 0 1px 2px #000;
+  }
+  .triage-top { display: flex; justify-content: space-between; align-items: center; }
+  .dispel-dot {
+    width: 12px; height: 12px;
+    border-radius: 2px;
+    background: #38bdf8;
+    border: 1px solid #fff;
+    font-size: 8px;
+    font-weight: 800;
+    color: #04131c;
+    display: grid;
+    place-items: center;
+  }
+  .triage-bot { display: flex; justify-content: space-between; font-weight: 600; }
+  .cc-tag { color: #e9b3ff; font-weight: 700; }
+
+  /* Module 5: C_DamageMeter Strip */
+  .meter-bar {
+    position: relative;
+    height: 18px;
+    margin-top: 10px;
+    background: var(--mask);
+    border: 1px solid var(--border);
+  }
+  .meter-fill {
+    position: absolute;
+    top: 0; left: 0; bottom: 0;
+    background: rgba(60, 168, 194, 0.72);
+    width: 72%;
+  }
+  .meter-text {
+    position: relative;
+    z-index: 2;
+    padding: 2px 6px;
+    font-size: 10px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  /* Right: Controls & Sandbox Audit */
+  .ctrl-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px;
+  }
+  h1 { margin: 0 0 4px; font-size: 18px; letter-spacing: -0.01em; }
+  .subtitle { color: var(--muted); font-size: 12px; margin: 0 0 14px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  button {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 6px 10px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--cyan); }
+  button.active { border-color: var(--emerald); color: var(--emerald); }
+  button.danger { border-color: rgba(240, 56, 77, 0.55); color: #ff8c99; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .slider-row { margin-bottom: 8px; }
+  .slider-row label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 2px;
+  }
+  input[type="range"] { width: 100%; accent-color: var(--cyan); }
+  .toggles { display: flex; flex-wrap: wrap; gap: 12px; margin: 10px 0; font-size: 12px; }
+  .toggles label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+  .audit {
+    margin-top: 14px;
+    padding: 10px;
+    background: #0a0c12;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 11px;
+    line-height: 1.5;
+  }
+  .audit-ok { color: var(--emerald); }
+  .audit-err { color: var(--crimson); }
+  .log {
+    margin-top: 8px;
+    max-height: 92px;
+    overflow-y: auto;
+    color: #b4bed4;
+    border-top: 1px solid #1d2230;
+    padding-top: 6px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- LIVE SIMULATED WOW FOREVER HUD -->
+  <div class="hud-shell">
+    <div class="hud-header mono">
+      <span>SPECTRE HUD // PRIEST (HEALER)</span>
+      <span class="badge-lock">SECRET LOCK</span>
+    </div>
+
+    <div class="sec-label mono">
+      <span id="paceTitle">KILL PACE [MANA% - BOSS HP%]</span>
+      <span id="paceLegend"><span style="color:var(--emerald)">SURPLUS</span> / <span style="color:var(--crimson)">OOM LAG</span></span>
+    </div>
+    <div class="subtractor" id="subtractor">
+      <div class="rail rail-surplus">
+        <div class="bar-fill" id="topValA"></div>
+        <div class="bar-mask" id="topMaskB"></div>
+      </div>
+      <div class="rail rail-deficit">
+        <div class="bar-fill" id="botValB"></div>
+        <div class="bar-mask" id="botMaskA"></div>
+      </div>
+      <div class="needle needle-a" id="needleA" title="Value A (Resource% or Player HP%)"></div>
+      <div class="needle needle-b" id="needleB" title="Value B (Boss / Target HP%)"></div>
+    </div>
+
+    <div class="sec-label mono">
+      <span>CAST RACE [YOU vs TARGET]</span>
+      <span>DurationObject:SetTimerDuration</span>
+    </div>
+    <div class="race-box">
+      <div class="cast-track">
+        <div class="cast-fill cast-player" id="pCastFill"></div>
+        <div class="cast-text mono">
+          <span>YOU: Flash Heal</span>
+          <span id="pCastTime">--</span>
+        </div>
+      </div>
+      <div class="cast-track">
+        <div class="cast-fill cast-target" id="tCastFill"></div>
+        <div class="cast-text mono">
+          <span id="tCastLabel">TARGET: Shadow Volley</span>
+          <span id="tCastTime">--</span>
+        </div>
+        <!-- Real nested DOM parent-child alpha AND chain -->
+        <div class="gate-stage" id="kickStageCasting">
+          <div class="gate-stage" id="kickStageKickable">
+            <div class="gate-stage" id="kickStageReady">
+              <div class="kick-banner mono">INTERRUPT WINDOW OPEN</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Z-Order Opaque Priority Mux (nested alpha AND chains + z-index occlusion) -->
+    <div class="mux-host" id="muxHost">
+      <!-- Priority 3 (z=10): Filler -->
+      <div class="gate-stage" id="mFilHostile" style="z-index:10">
+        <div class="mux-card" style="background:#0f141e;border-color:#64789c">
+          <div class="mux-icon" style="background:#1c273b;color:#93c5fd">SM</div>
+          <div>
+            <div class="mux-title mono">FILLER: Smite</div>
+            <div class="mux-sub mono">BASELINE ROTATION (z=10)</div>
+          </div>
+        </div>
+      </div>
+      <!-- Priority 2 (z=20): Execute -->
+      <div class="gate-stage" id="mExeHostile" style="z-index:20">
+        <div class="gate-stage" id="mExeHp">
+          <div class="gate-stage" id="mExePwr">
+            <div class="mux-card" style="background:#260d30;border-color:#d946ef">
+              <div class="mux-icon" style="background:#4a145c;color:#f5d0fe">SW:D</div>
+              <div>
+                <div class="mux-title mono">EXECUTE: Shadow Word: Death</div>
+                <div class="mux-sub mono">TARGET HP &lt; 20% &amp;&amp; RESOURCE &gt;= 20% (z=20)</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- Priority 1 (z=30): Emergency Defensive -->
+      <div class="gate-stage" id="mDefCombat" style="z-index:30">
+        <div class="gate-stage" id="mDefHp">
+          <div class="gate-stage" id="mDefCd">
+            <div class="mux-card" style="background:#381a06;border-color:#fb923c">
+              <div class="mux-icon" style="background:#5c2808;color:#fed7aa">PWS</div>
+              <div>
+                <div class="mux-title mono">EMERGENCY: Power Word: Shield</div>
+                <div class="mux-sub mono">PLAYER HP &lt; 35% &amp;&amp; OFF CD (z=30)</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec-label mono">
+      <span>TRIAGE RADAR [L-CLK TARGET / R-CLK FLASH HEAL]</span>
+      <span>AuraContainer + LoC</span>
+    </div>
+    <div class="triage-grid" id="triageGrid"></div>
+
+    <div class="meter-bar mono">
+      <div class="meter-fill" id="meterFill"></div>
+      <div class="meter-text">
+        <span id="meterText">HPS: 4.8K</span>
+        <span>C_DamageMeter (CurrentFight)</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: CONTROLS + STRICT SECRET SANDBOX -->
+  <div class="ctrl-panel">
+    <h1>SpectreHUD Interactive Sandbox</h1>
+    <p class="subtitle">
+      Simulates WoW Forever (<code>16001</code>) secret values with a strict JS <code>SecretBox</code>.
+      Addon code never reads, compares, or subtracts secret numbers — CSS/DOM opacity inheritance and StatusBar masking compute everything.
+    </p>
+
+    <div class="presets">
+      <button onclick="applyPreset('burn')">Boss Burn (Mana Surplus)</button>
+      <button onclick="applyPreset('oom')">OOM Crisis (Mana Lag)</button>
+      <button onclick="applyPreset('triage')">Healer Triage Chaos</button>
+      <button onclick="applyPreset('execKick')">Execute + Kickable Cast</button>
+      <button onclick="applyPreset('duel')">PvP 1v1 Duel Mode</button>
+      <button id="modeBtn" onclick="toggleMode()">Toggle Pace / Duel</button>
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <div class="slider-row">
+          <label class="mono"><span>Boss / Target HP% (Secret B)</span><span id="vBoss">65%</span></label>
+          <input type="range" id="sBoss" min="1" max="100" value="65">
+        </div>
+        <div class="slider-row">
+          <label class="mono"><span>Player Mana% (Secret A)</span><span id="vMana">82%</span></label>
+          <input type="range" id="sMana" min="0" max="100" value="82">
+        </div>
+        <div class="slider-row">
+          <label class="mono"><span>Player HP% (Secret)</span><span id="vPhp">88%</span></label>
+          <input type="range" id="sPhp" min="1" max="100" value="88">
+        </div>
+      </div>
+      <div>
+        <div class="slider-row">
+          <label class="mono"><span>Your Cast Remaining (s)</span><span id="vPcast">1.1s</span></label>
+          <input type="range" id="sPcast" min="0" max="30" value="11">
+        </div>
+        <div class="slider-row">
+          <label class="mono"><span>Target Cast Remaining (s)</span><span id="vTcast">1.8s</span></label>
+          <input type="range" id="sTcast" min="0" max="30" value="18">
+        </div>
+        <div class="slider-row">
+          <label class="mono"><span>Kick Cooldown Remaining (s)</span><span id="vKickCd">0.0s</span></label>
+          <input type="range" id="sKickCd" min="0" max="150" value="0">
+        </div>
+      </div>
+    </div>
+
+    <div class="toggles mono">
+      <label><input type="checkbox" id="cCasting" checked> Target Casting</label>
+      <label><input type="checkbox" id="cUnint"> Uninterruptible (Secret Bool)</label>
+      <label><input type="checkbox" id="cDefCd"> Defensive On CD</label>
+    </div>
+
+    <div class="audit mono">
+      <div>
+        <span class="audit-ok" id="auditStatus">SANDBOX CLEAN — 0 secret reads in addon code</span>
+        <button class="danger" style="float:right;padding:2px 8px;font-size:10px" onclick="testIllegalRead()">
+          Test Illegal Lua Read
+        </button>
+      </div>
+      <div style="color:var(--muted);margin-top:4px">
+        Right-click any Triage cell to simulate SecureUnitButtonTemplate click-cast healing.
+      </div>
+      <div class="log" id="auditLog"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// === STRICT ENGINE-SIDE SECRET VALUE SANDBOX ===
+const ENGINE_KEY = Symbol("BlizzardEngine");
+
+class SecretValueError extends Error {
+  constructor(msg) { super(msg); this.name = "SecretValueError"; }
+}
+
+function makeSecret(raw) {
+  const box = { [ENGINE_KEY]: raw };
+  return new Proxy(box, {
+    get(target, prop) {
+      if (prop === ENGINE_KEY) return target[ENGINE_KEY];
+      if (prop === Symbol.toPrimitive) {
+        return () => { throw new SecretValueError("attempt to compare or perform arithmetic on a secret value"); };
+      }
+      throw new SecretValueError(`attempt to index field '${String(prop)}' of a secret value`);
+    }
+  });
+}
+
+function unwrapEngine(val) {
+  return (val && typeof val === "object" && ENGINE_KEY in val) ? val[ENGINE_KEY] : val;
+}
+
+class StepCurve {
+  constructor(points) {
+    this.points = points.slice().sort((a, b) => a[0] - b[0]);
+  }
+  evaluateEngine(secretX) {
+    const x = unwrapEngine(secretX);
+    let out = this.points[0][1];
+    for (const [px, py] of this.points) {
+      if (x >= px) out = py; else break;
+    }
+    return makeSecret(out);
+  }
+}
+
+// Engine-side widget sinks (only these unwrap SecretBox)
+const EngineSink = {
+  setAlpha(el, secretAlpha) {
+    el.style.opacity = String(Math.max(0, Math.min(1, Number(unwrapEngine(secretAlpha)))));
+  },
+  setAlphaFromBoolean(el, secretBool, trueA, falseA) {
+    el.style.opacity = unwrapEngine(secretBool) ? String(trueA) : String(falseA);
+  },
+  setStatusBarPct(el, secretFrac) {
+    const pct = Math.max(0, Math.min(1, Number(unwrapEngine(secretFrac)))) * 100;
+    el.style.width = pct.toFixed(2) + "%";
+  },
+  setNeedlePct(el, secretFrac) {
+    const pct = Math.max(0, Math.min(1, Number(unwrapEngine(secretFrac)))) * 100;
+    el.style.left = `calc(${pct.toFixed(2)}% - 1px)`;
+  },
+  setTextPct(el, secretFrac, absorbSecret) {
+    const p = Math.round(Number(unwrapEngine(secretFrac)) * 100);
+    const abs = Number(unwrapEngine(absorbSecret || 0));
+    const tag = abs > 0 ? ` +${abs}` : "";
+    el.textContent = `${p}%${tag}`;
+  },
+  setBarColorCurve(el, secretFrac) {
+    const v = Number(unwrapEngine(secretFrac));
+    el.style.background = v < 0.30 ? "#e6293d" : (v < 0.60 ? "#f09824" : "#33bd85");
+  }
+};
+
+// === SIMULATED STATE ===
+let paceMode = "mana_vs_boss";
+const party = [
+  { id: "player", name: "YOU",    hp: 0.88, absorb: 1200, dispellable: false, cc: 0, ccPct: 0 },
+  { id: "party1", name: "TANK",   hp: 0.54, absorb: 2400, dispellable: true,  cc: 0, ccPct: 0 },
+  { id: "party2", name: "ROGUE",  hp: 0.24, absorb: 0,    dispellable: false, cc: 1, ccPct: 0.65 },
+  { id: "party3", name: "MAGE",   hp: 0.78, absorb: 0,    dispellable: true,  cc: 0, ccPct: 0 },
+  { id: "party4", name: "LOCK",   hp: 0.91, absorb: 600,  dispellable: false, cc: 0, ccPct: 0 },
+  { id: "focus",  name: "OFFTNK", hp: 0.41, absorb: 0,    dispellable: false, cc: 1, ccPct: 0.35 },
+];
+
+// Curves compiled once (zero runtime Lua branching)
+const CURVES = {
+  cdReady: new StepCurve([[0, 1], [0.15, 0]]),
+  hpExec:  new StepCurve([[0, 1], [0.20, 0]]),
+  hpCrit:  new StepCurve([[0, 1], [0.30, 0]]),
+  hpWarn:  new StepCurve([[0, 0], [0.30, 1], [0.60, 0]]),
+  hpDef:   new StepCurve([[0, 1], [0.35, 0]]),
+  pwrOk:   new StepCurve([[0, 0], [0.20, 1]]),
+};
+
+function logLine(text, isErr = false) {
+  const el = document.getElementById("auditLog");
+  const div = document.createElement("div");
+  div.className = isErr ? "audit-err" : "";
+  div.textContent = `[${new Date().toLocaleTimeString()}] ${text}`;
+  el.prepend(div);
+}
+
+// Build Triage Grid cells once
+const triageHost = document.getElementById("triageGrid");
+const triageCells = party.map((u, idx) => {
+  const cell = document.createElement("div");
+  cell.className = "triage-cell";
+  cell.innerHTML = `
+    <div class="triage-hp"></div>
+    <div class="triage-cc-bar"></div>
+    <div class="triage-halo halo-warn"></div>
+    <div class="triage-halo halo-crit"></div>
+    <div class="triage-meta mono">
+      <div class="triage-top">
+        <span>${u.name}</span>
+        <span class="dispel-dot" title="Blizzard_AuraContainer dispel slot">M</span>
+      </div>
+      <div class="triage-bot">
+        <span class="hp-txt">--</span>
+        <span class="cc-tag"></span>
+      </div>
+    </div>
+  `;
+  cell.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    u.hp = Math.min(1.0, u.hp + 0.35);
+    u.dispellable = false;
+    logLine(`SecureUnitButtonTemplate R-Click -> Flash Heal on ${u.name}`);
+    render();
+  });
+  cell.addEventListener("click", () => {
+    logLine(`SecureUnitButtonTemplate L-Click -> Target ${u.name}`);
+  });
+  triageHost.appendChild(cell);
+  return {
+    u,
+    hpFill: cell.querySelector(".triage-hp"),
+    ccBar: cell.querySelector(".triage-cc-bar"),
+    warnHalo: cell.querySelector(".halo-warn"),
+    critHalo: cell.querySelector(".halo-crit"),
+    dispelDot: cell.querySelector(".dispel-dot"),
+    hpTxt: cell.querySelector(".hp-txt"),
+    ccTag: cell.querySelector(".cc-tag"),
+  };
+});
+
+// === ADDON RENDER LOOP (ZERO READS OF SECRETBOX) ===
+function render() {
+  const bossRaw = Number(document.getElementById("sBoss").value) / 100;
+  const manaRaw = Number(document.getElementById("sMana").value) / 100;
+  const phpRaw  = Number(document.getElementById("sPhp").value) / 100;
+  const pCastRaw = Number(document.getElementById("sPcast").value) / 10;
+  const tCastRaw = Number(document.getElementById("sTcast").value) / 10;
+  const kickCdRaw = Number(document.getElementById("sKickCd").value) / 10;
+  const isCasting = document.getElementById("cCasting").checked;
+  const unintRaw = document.getElementById("cUnint").checked;
+  const defOnCd = document.getElementById("cDefCd").checked;
+
+  party[0].hp = phpRaw;
+
+  document.getElementById("vBoss").textContent = Math.round(bossRaw * 100) + "%";
+  document.getElementById("vMana").textContent = Math.round(manaRaw * 100) + "%";
+  document.getElementById("vPhp").textContent  = Math.round(phpRaw * 100) + "%";
+  document.getElementById("vPcast").textContent = pCastRaw.toFixed(1) + "s";
+  document.getElementById("vTcast").textContent = tCastRaw.toFixed(1) + "s";
+  document.getElementById("vKickCd").textContent = kickCdRaw.toFixed(1) + "s";
+
+  // Wrap every combat value in strict SecretBox
+  const sBossHp = makeSecret(bossRaw);
+  const sMana   = makeSecret(manaRaw);
+  const sPhp    = makeSecret(phpRaw);
+  const sUnint  = makeSecret(unintRaw);
+  const sKickCd = makeSecret(kickCdRaw);
+  const sDefCd  = makeSecret(defOnCd ? 12.0 : 0.0);
+
+  // 1) GPU Geometric Subtractor (secretA - secretB via StatusBar masking)
+  const secretA = (paceMode === "duel_hp") ? sPhp : sMana;
+  const secretB = sBossHp;
+  EngineSink.setStatusBarPct(document.getElementById("topValA"), secretA);
+  EngineSink.setStatusBarPct(document.getElementById("topMaskB"), secretB);
+  EngineSink.setStatusBarPct(document.getElementById("botValB"), secretB);
+  EngineSink.setStatusBarPct(document.getElementById("botMaskA"), secretA);
+  EngineSink.setNeedlePct(document.getElementById("needleA"), secretA);
+  EngineSink.setNeedlePct(document.getElementById("needleB"), secretB);
+
+  document.getElementById("paceTitle").textContent =
+    paceMode === "duel_hp" ? "DUEL ADVANTAGE [YOU HP% - TARGET HP%]" : "KILL PACE [MANA% - BOSS HP%]";
+  document.getElementById("paceLegend").innerHTML =
+    paceMode === "duel_hp"
+      ? '<span style="color:var(--emerald)">LEAD</span> / <span style="color:var(--crimson)">BEHIND</span>'
+      : '<span style="color:var(--emerald)">SURPLUS</span> / <span style="color:var(--crimson)">OOM LAG</span>';
+
+  // 2) Cast Race + Kick-Window Nested AND Chain
+  EngineSink.setStatusBarPct(document.getElementById("pCastFill"), makeSecret(pCastRaw / 3.0));
+  document.getElementById("pCastTime").textContent = pCastRaw > 0 ? pCastRaw.toFixed(1) + "s" : "--";
+
+  const tFrac = isCasting ? (tCastRaw / 3.0) : 0;
+  EngineSink.setStatusBarPct(document.getElementById("tCastFill"), makeSecret(tFrac));
+  document.getElementById("tCastTime").textContent = (isCasting && tCastRaw > 0) ? tCastRaw.toFixed(1) + "s" : "--";
+  document.getElementById("tCastLabel").textContent = isCasting ? "TARGET: Shadow Volley" : "TARGET: idle";
+
+  EngineSink.setAlpha(document.getElementById("kickStageCasting"), isCasting ? 1 : 0);
+  EngineSink.setAlphaFromBoolean(document.getElementById("kickStageKickable"), sUnint, 0, 1);
+  EngineSink.setAlpha(document.getElementById("kickStageReady"), CURVES.cdReady.evaluateEngine(sKickCd));
+
+  // 3) Z-Order Priority Mux
+  EngineSink.setAlpha(document.getElementById("mFilHostile"), 1);
+
+  EngineSink.setAlpha(document.getElementById("mExeHostile"), 1);
+  EngineSink.setAlpha(document.getElementById("mExeHp"), CURVES.hpExec.evaluateEngine(sBossHp));
+  EngineSink.setAlpha(document.getElementById("mExePwr"), CURVES.pwrOk.evaluateEngine(sMana));
+
+  EngineSink.setAlpha(document.getElementById("mDefCombat"), 1);
+  EngineSink.setAlpha(document.getElementById("mDefHp"), CURVES.hpDef.evaluateEngine(sPhp));
+  EngineSink.setAlpha(document.getElementById("mDefCd"), CURVES.cdReady.evaluateEngine(sDefCd));
+
+  // 4) Triage Grid Cells
+  for (const c of triageCells) {
+    const sHp = makeSecret(c.u.hp);
+    const sAbs = makeSecret(c.u.absorb);
+    EngineSink.setStatusBarPct(c.hpFill, sHp);
+    EngineSink.setBarColorCurve(c.hpFill, sHp);
+    EngineSink.setAlpha(c.critHalo, CURVES.hpCrit.evaluateEngine(sHp));
+    EngineSink.setAlpha(c.warnHalo, CURVES.hpWarn.evaluateEngine(sHp));
+    EngineSink.setTextPct(c.hpTxt, sHp, sAbs);
+    EngineSink.setAlphaFromBoolean(c.dispelDot, makeSecret(c.u.dispellable), 1, 0);
+    // C_LossOfControl count is readable in combat; bar renders DurationObject C-side
+    c.ccTag.textContent = c.u.cc > 0 ? `CC:${c.u.cc}` : "";
+    EngineSink.setStatusBarPct(c.ccBar, makeSecret(c.u.cc > 0 ? c.u.ccPct : 0));
+  }
+}
+
+function testIllegalRead() {
+  const sBossHp = makeSecret(Number(document.getElementById("sBoss").value) / 100);
+  try {
+    // Deliberately try what WoW Forever blocks in Lua:
+    if (sBossHp < 0.20) { /* unreachable */ }
+  } catch (err) {
+    logLine(`BLOCKED -> ${err.name}: ${err.message}`, true);
+  }
+}
+
+function toggleMode() {
+  paceMode = (paceMode === "mana_vs_boss") ? "duel_hp" : "mana_vs_boss";
+  logLine(`/spectre mode -> ${paceMode}`);
+  render();
+}
+
+function applyPreset(name) {
+  if (name === "burn") {
+    paceMode = "mana_vs_boss";
+    sBoss.value = 48; sMana.value = 78; sPhp.value = 92;
+    sPcast.value = 12; sTcast.value = 0; cCasting.checked = false; cUnint.checked = false; sKickCd.value = 0; cDefCd.checked = false;
+  } else if (name === "oom") {
+    paceMode = "mana_vs_boss";
+    sBoss.value = 64; sMana.value = 26; sPhp.value = 74;
+    sPcast.value = 18; sTcast.value = 14; cCasting.checked = true; cUnint.checked = true; sKickCd.value = 0; cDefCd.checked = false;
+  } else if (name === "triage") {
+    paceMode = "mana_vs_boss";
+    sBoss.value = 52; sMana.value = 49; sPhp.value = 29;
+    sPcast.value = 9; sTcast.value = 16; cCasting.checked = true; cUnint.checked = false; sKickCd.value = 0; cDefCd.checked = false;
+    party[1].hp = 0.22; party[1].dispellable = true; party[2].hp = 0.18; party[2].cc = 1; party[3].hp = 0.44; party[3].dispellable = true;
+  } else if (name === "execKick") {
+    paceMode = "mana_vs_boss";
+    sBoss.value = 14; sMana.value = 45; sPhp.value = 78;
+    sPcast.value = 6; sTcast.value = 15; cCasting.checked = true; cUnint.checked = false; sKickCd.value = 0; cDefCd.checked = false;
+  } else if (name === "duel") {
+    paceMode = "duel_hp";
+    sBoss.value = 34; sMana.value = 55; sPhp.value = 68;
+    sPcast.value = 14; sTcast.value = 19; cCasting.checked = true; cUnint.checked = false; sKickCd.value = 0; cDefCd.checked = false;
+  }
+  logLine(`Loaded preset: ${name}`);
+  render();
+}
+
+for (const id of ["sBoss", "sMana", "sPhp", "sPcast", "sTcast", "sKickCd", "cCasting", "cUnint", "cDefCd"]) {
+  document.getElementById(id).addEventListener("input", render);
+  document.getElementById(id).addEventListener("change", render);
+}
+
+logLine("SpectreHUD sandbox booted (Interface 16001 / SecretBox strict mode)");
+render();
+</script>
+</body>
+</html>

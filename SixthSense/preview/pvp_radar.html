@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SixthSense — Legal PvP Tactical Advantage Sandbox</title>
+<style>
+  :root {
+    --bg: #07080d;
+    --panel: #0f121b;
+    --panel-2: #161b29;
+    --border: #262e42;
+    --text: #e6ebf5;
+    --muted: #8290ab;
+    --amber: #f59e24;
+    --crimson: #f43f5e;
+    --violet: #c084fc;
+    --emerald: #29d68f;
+    --cyan: #38bdf8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    min-height: 100vh;
+    padding: 28px;
+    position: relative;
+    overflow-x: hidden;
+  }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+  /* GPU Additive-Blend Screen-Edge Vignette Layers (one per enemy) */
+  .vignette-root {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 50;
+  }
+  .vig-layer {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    mix-blend-mode: screen;
+    box-shadow: inset 0 0 65px 16px rgba(244, 24, 52, 0.34);
+    transition: opacity 90ms;
+  }
+
+  .wrap {
+    max-width: 1120px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 440px 1fr;
+    gap: 24px;
+    align-items: start;
+    position: relative;
+    z-index: 2;
+  }
+  @media (max-width: 920px) { .wrap { grid-template-columns: 1fr; } }
+
+  /* Left: SixthSense HUD */
+  .hud {
+    background: #090b12;
+    border: 1px solid #3c263b;
+    border-radius: 8px;
+    padding: 14px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+  }
+  .hud-hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  .tag-sec {
+    color: #fda4af;
+    background: rgba(244, 63, 94, 0.14);
+    border: 1px solid rgba(244, 63, 94, 0.45);
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-weight: 700;
+  }
+  .sec-lbl {
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    margin: 10px 0 4px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  /* Module 1: 10-slot Incoming Target Lock Pip Strip */
+  .pip-strip {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+    padding: 8px;
+    background: #06070c;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+  }
+  .pip {
+    position: relative;
+    height: 26px;
+    background: #121521;
+    border: 1px solid #242b3d;
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .pip-lbl {
+    position: relative;
+    z-index: 5;
+    font-size: 9px;
+    font-weight: 700;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    text-shadow: 0 1px 2px #000;
+  }
+  .layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .pip-amber { background: rgba(245, 158, 36, 0.88); z-index: 2; }
+  .pip-red   { background: rgba(244, 30, 56, 0.96); z-index: 3; }
+
+  /* Module 2: Anti-Fake-Cast Interrupt Coach */
+  .kick-box {
+    position: relative;
+    height: 54px;
+    background: #06070c;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .bait-zone {
+    position: absolute;
+    top: 0; bottom: 0; left: 0; width: 35%;
+    background: repeating-linear-gradient(
+      -45deg,
+      rgba(148, 163, 184, 0.08),
+      rgba(148, 163, 184, 0.08) 6px,
+      transparent 6px,
+      transparent 12px
+    );
+    border-right: 1px dashed rgba(245, 158, 36, 0.7);
+    z-index: 1;
+  }
+  .cast-fill {
+    position: absolute;
+    top: 0; bottom: 0; left: 0;
+    width: 0%;
+    background: rgba(245, 158, 36, 0.65);
+    z-index: 2;
+  }
+  .kick-idle {
+    position: relative;
+    z-index: 3;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    font-size: 11px;
+    color: #cbd5e1;
+    text-shadow: 0 1px 2px #000;
+  }
+  .kick-banner {
+    position: absolute;
+    inset: 0;
+    background: rgba(220, 20, 46, 0.97);
+    border: 2px solid #fde047;
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    color: #fff;
+    z-index: 6;
+  }
+
+  /* Module 3: Cross-Unit Kill Window */
+  .kw-box {
+    position: relative;
+    height: 58px;
+    background: #06070c;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .kw-idle {
+    height: 100%;
+    display: grid;
+    place-items: center;
+    font-size: 10px;
+    color: var(--muted);
+  }
+  .kw-banner {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, #581c87, #7e22ce);
+    border: 2px solid #f0abfc;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 8px 10px 6px;
+    z-index: 6;
+  }
+  .kw-title {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    color: #fff;
+    text-align: center;
+  }
+  .kw-bar-bg {
+    height: 8px;
+    background: rgba(0, 0, 0, 0.45);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .kw-bar-fill {
+    height: 100%;
+    width: 0%;
+    background: #f0abfc;
+  }
+
+  /* Right: 5v5 Battlefield Simulator Controls */
+  .arena {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+  }
+  h1 { margin: 0 0 4px; font-size: 18px; }
+  .sub { margin: 0 0 14px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .quick-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  button {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 6px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--cyan); }
+  button.red { border-color: rgba(244, 63, 94, 0.55); color: #fda4af; }
+  button.purp { border-color: rgba(192, 132, 252, 0.55); color: #e9d5ff; }
+  button.active { background: rgba(244, 63, 94, 0.22); border-color: var(--crimson); color: #fff; }
+
+  .enemy-list {
+    display: grid;
+    gap: 10px;
+  }
+  .enemy-card {
+    background: #0a0d15;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px;
+  }
+  .enemy-card.is-target { border-color: var(--amber); }
+  .enemy-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .beacons {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+  }
+  .b-kill {
+    background: var(--crimson);
+    color: #fff;
+    font-size: 9px;
+    font-weight: 800;
+    padding: 2px 5px;
+    border-radius: 2px;
+  }
+  .b-purge {
+    background: var(--cyan);
+    color: #04131c;
+    font-size: 9px;
+    font-weight: 800;
+    padding: 2px 5px;
+    border-radius: 2px;
+  }
+  .b-cc {
+    background: var(--violet);
+    color: #1e0830;
+    font-size: 9px;
+    font-weight: 800;
+    padding: 2px 5px;
+    border-radius: 2px;
+  }
+  .hp-track {
+    height: 10px;
+    background: #141926;
+    border-radius: 2px;
+    overflow: hidden;
+    margin-bottom: 8px;
+  }
+  .hp-fill {
+    height: 100%;
+    background: #ef4444;
+    width: 100%;
+  }
+  .enemy-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .enemy-actions input[type="range"] { width: 95px; accent-color: var(--crimson); }
+
+  .audit {
+    margin-top: 12px;
+    background: #080a10;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 10px;
+    font-size: 11px;
+  }
+  .log {
+    margin-top: 6px;
+    max-height: 92px;
+    overflow-y: auto;
+    color: #a6b4cf;
+    border-top: 1px solid #1a2130;
+    padding-top: 6px;
+    line-height: 1.45;
+  }
+  .err { color: var(--crimson); }
+  .ok  { color: var(--emerald); }
+</style>
+</head>
+<body>
+<!-- 5 Additive-Blend Screen-Edge Vignette Layers (GPU Secret Boolean Adder) -->
+<div class="vignette-root" id="vigRoot"></div>
+
+<div class="wrap">
+  <!-- LEFT: SIXTH SENSE HUD -->
+  <div class="hud">
+    <div class="hud-hdr mono">
+      <span>SIXTH SENSE // PVP ADVANTAGE</span>
+      <span class="tag-sec">SECRET COMPOSITOR</span>
+    </div>
+
+    <div class="sec-lbl mono">
+      <span>ENEMY TARGET LOCKS (GPU ADDITIVE EDGE GLOW)</span>
+      <span>YEL=LOCK | RED=CASTING</span>
+    </div>
+    <div class="pip-strip" id="pipStrip"></div>
+
+    <div class="sec-lbl mono">
+      <span>ANTI-FAKE-CAST INTERRUPT COACH</span>
+      <span>COMMITTED &gt;35%</span>
+    </div>
+    <div class="kick-box">
+      <div class="bait-zone"></div>
+      <div class="cast-fill" id="castFill"></div>
+      <div class="kick-idle mono" id="kickIdle">
+        <span>WAIT FOR &gt;35% COMMIT (IGNORES FAKE-CAST BAIT)</span>
+      </div>
+      <!-- 4-stage nested alpha AND chain -->
+      <div class="layer" id="kCasting">
+        <div class="layer" id="kKickable">
+          <div class="layer" id="kReady">
+            <div class="layer" id="kCommitted">
+              <div class="kick-banner mono">COMMITTED CAST — KICK NOW!</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec-lbl mono">
+      <span>CROSS-UNIT KILL WINDOW [HEALER STUNNED + TARGET LOW]</span>
+      <span>2-PLAYER GATE</span>
+    </div>
+    <div class="kw-box">
+      <div class="kw-idle mono">STANDBY — STUN ENEMY HEALER + GET TARGET &lt;55% HP</div>
+      <div class="layer" id="kwHealer">
+        <div class="layer" id="kwTarget">
+          <div class="layer" id="kwBurst">
+            <div class="kw-banner">
+              <div class="kw-title mono">KILL WINDOW OPEN — HEALER STUNNED — SEND BURST!</div>
+              <div class="kw-bar-bg"><div class="kw-bar-fill" id="kwBarFill"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="audit mono">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span class="ok">SECRETBOX: 0 VIOLATIONS</span>
+        <button class="red" style="padding:2px 7px;font-size:10px" onclick="testIllegalCount()">
+          Test Illegal Enemy Count
+        </button>
+      </div>
+      <div class="log" id="logBox"></div>
+    </div>
+  </div>
+
+  <!-- RIGHT: INTERACTIVE 5-ENEMY ARENA -->
+  <div class="arena">
+    <h1>5v5 Arena Tactical Radar Sandbox</h1>
+    <p class="sub">
+      Simulate real PvP scenarios against 5 enemy players. Notice how the red screen-edge glow gets
+      brighter for each enemy who targets you (<b>GPU additive counting</b>), how fake-casts are ignored
+      until 35% elapsed, and how stunning the enemy healer triggers a cross-unit kill window.
+    </p>
+
+    <div class="quick-bar">
+      <button class="red" onclick="scenarioFocusSwap()">3 Enemies Swap To You!</button>
+      <button onclick="scenarioFakeCast()">Enemy Fake-Casts (Bait)</button>
+      <button class="red" onclick="scenarioCommittedCast()">Enemy Commits Real Cast</button>
+      <button class="purp" onclick="scenarioKillWindow()">Stun Healer + Target 40%</button>
+      <button onclick="scenarioReset()">Reset Arena</button>
+    </div>
+
+    <div class="enemy-list" id="enemyList"></div>
+  </div>
+</div>
+
+<script>
+// === STRICT SECRETVALUE SANDBOX ===
+const ENGINE_KEY = Symbol("BlizzardEngine");
+class SecretValueError extends Error {
+  constructor(m) { super(m); this.name = "SecretValueError"; }
+}
+function makeSecret(raw) {
+  return new Proxy({ [ENGINE_KEY]: raw }, {
+    get(t, p) {
+      if (p === ENGINE_KEY) return t[ENGINE_KEY];
+      if (p === Symbol.toPrimitive) {
+        return () => { throw new SecretValueError("attempt to read/count/compare a secret value"); };
+      }
+      throw new SecretValueError(`blocked read of '${String(p)}' on secret value`);
+    }
+  });
+}
+function unwrap(v) { return (v && typeof v === "object" && ENGINE_KEY in v) ? v[ENGINE_KEY] : v; }
+
+class StepCurve {
+  constructor(pts) { this.pts = pts.slice().sort((a, b) => a[0] - b[0]); }
+  eval(secretX) {
+    const x = unwrap(secretX);
+    let out = this.pts[0][1];
+    for (const [px, py] of this.pts) { if (x >= px) out = py; else break; }
+    return makeSecret(out);
+  }
+}
+
+const Engine = {
+  setAlpha(el, s) { el.style.opacity = String(Math.max(0, Math.min(1, Number(unwrap(s))))); },
+  setAlphaFromBool(el, sb, tA, fA) { el.style.opacity = unwrap(sb) ? String(tA) : String(fA); },
+  setWidthPct(el, sf) { el.style.width = (Math.max(0, Math.min(1, Number(unwrap(sf)))) * 100).toFixed(1) + "%"; },
+};
+
+const CURVES = {
+  exec20: new StepCurve([[0, 1], [0.20, 0]]),
+  hurt55: new StepCurve([[0, 1], [0.55, 0]]),
+  committed: new StepCurve([[0, 0], [0.35, 1], [0.95, 0]]),
+};
+
+// 5 enemy players (index 0 = your current target, index 4 = enemy healer on /focus)
+const enemies = [
+  { name: "MAGE (Target)", hp: 0.72, targetingMe: false, casting: false, castElapsed: 0, fakeCancelAt: 1.0, unint: false, purgeBuff: true,  ccRem: 0, isTarget: true  },
+  { name: "ROGUE",         hp: 0.88, targetingMe: false, casting: false, castElapsed: 0, fakeCancelAt: 1.0, unint: false, purgeBuff: false, ccRem: 0, isTarget: false },
+  { name: "WARRIOR",       hp: 0.16, targetingMe: false, casting: false, castElapsed: 0, fakeCancelAt: 1.0, unint: false, purgeBuff: false, ccRem: 0, isTarget: false },
+  { name: "WARLOCK",       hp: 0.64, targetingMe: false, casting: false, castElapsed: 0, fakeCancelAt: 1.0, unint: false, purgeBuff: true,  ccRem: 0, isTarget: false },
+  { name: "HEALER (/focus)", hp: 0.90, targetingMe: false, casting: false, castElapsed: 0, fakeCancelAt: 1.0, unint: false, purgeBuff: true, ccRem: 0, isFocus: true  },
+];
+
+function logMsg(msg, isErr = false) {
+  const b = document.getElementById("logBox");
+  const d = document.createElement("div");
+  d.className = isErr ? "err" : "";
+  d.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+  b.prepend(d);
+}
+
+// Build GPU additive vignette layers + pips + enemy control cards
+const vigRoot = document.getElementById("vigRoot");
+const pipStrip = document.getElementById("pipStrip");
+const enemyList = document.getElementById("enemyList");
+
+const uiSlots = enemies.map((e, i) => {
+  const vig = document.createElement("div");
+  vig.className = "vig-layer";
+  vigRoot.appendChild(vig);
+
+  const pip = document.createElement("div");
+  pip.className = "pip";
+  pip.innerHTML = `
+    <div class="layer pip-amber"></div>
+    <div class="layer pip-cast-t"><div class="layer pip-cast-c"><div class="layer pip-red"></div></div></div>
+    <div class="pip-lbl mono">E${i + 1}</div>
+  `;
+  pipStrip.appendChild(pip);
+
+  const card = document.createElement("div");
+  card.className = "enemy-card" + (e.isTarget ? " is-target" : "");
+  card.innerHTML = `
+    <div class="enemy-top mono">
+      <span style="font-weight:700;font-size:12px">${e.name}</span>
+      <div class="beacons">
+        <span class="b-kill">KILL &lt;20%</span>
+        <span class="b-purge">PURGE BUFF</span>
+        <span class="b-cc">STUNNED</span>
+      </div>
+    </div>
+    <div class="hp-track"><div class="hp-fill"></div></div>
+    <div class="enemy-actions">
+      <button class="btn-tgt">Target You</button>
+      <button class="btn-cast">Cast At You</button>
+      <button class="btn-stun purp">Stun (4s)</button>
+      <label class="mono" style="font-size:10px;color:var(--muted)">HP
+        <input type="range" class="sl-hp" min="5" max="100" value="${Math.round(e.hp * 100)}">
+      </label>
+    </div>
+  `;
+  enemyList.appendChild(card);
+
+  const btnTgt = card.querySelector(".btn-tgt");
+  const btnCast = card.querySelector(".btn-cast");
+  const btnStun = card.querySelector(".btn-stun");
+  const slHp = card.querySelector(".sl-hp");
+
+  btnTgt.onclick = () => {
+    e.targetingMe = !e.targetingMe;
+    btnTgt.classList.toggle("active", e.targetingMe);
+    logMsg(`${e.name} ${e.targetingMe ? "LOCKED ONTO YOU" : "dropped target"}`);
+  };
+  btnCast.onclick = () => {
+    e.targetingMe = true;
+    btnTgt.classList.add("active");
+    e.casting = true;
+    e.castElapsed = 0;
+    e.fakeCancelAt = 1.0;
+    logMsg(`${e.name} started winding up a spell at you!`);
+  };
+  btnStun.onclick = () => {
+    e.ccRem = 4.0;
+    e.casting = false;
+    logMsg(`${e.name} STUNNED for 4.0s!`);
+  };
+  slHp.oninput = () => { e.hp = Number(slHp.value) / 100; };
+
+  return {
+    e, vig,
+    pipAmber: pip.querySelector(".pip-amber"),
+    pipCastT: pip.querySelector(".pip-cast-t"),
+    pipCastC: pip.querySelector(".pip-cast-c"),
+    bKill: card.querySelector(".b-kill"),
+    bPurge: card.querySelector(".b-purge"),
+    bCc: card.querySelector(".b-cc"),
+    hpFill: card.querySelector(".hp-fill"),
+    btnTgt, slHp,
+  };
+});
+
+function scenarioFocusSwap() {
+  for (let i = 0; i < 3; i++) {
+    enemies[i].targetingMe = true;
+    uiSlots[i].btnTgt.classList.add("active");
+  }
+  enemies[0].casting = true; enemies[0].castElapsed = 0; enemies[0].fakeCancelAt = 1.0;
+  logMsg("FOCUS SWAP: 3 enemies locked onto you — GPU ADD blend triples edge glow!");
+}
+
+function scenarioFakeCast() {
+  const m = enemies[0];
+  m.targetingMe = true; uiSlots[0].btnTgt.classList.add("active");
+  m.casting = true; m.castElapsed = 0; m.fakeCancelAt = 0.28;
+  logMsg("MIND GAME: Enemy Mage starts a fake-cast (will cancel at 28%) — Coach holds fire!");
+}
+
+function scenarioCommittedCast() {
+  const m = enemies[0];
+  m.targetingMe = true; uiSlots[0].btnTgt.classList.add("active");
+  m.casting = true; m.castElapsed = 0; m.fakeCancelAt = 1.0;
+  logMsg("REAL CAST: Watch Coach stay silent <35% then explode into KICK NOW!");
+}
+
+function scenarioKillWindow() {
+  enemies[0].hp = 0.42; uiSlots[0].slHp.value = 42;
+  enemies[4].ccRem = 4.0;
+  logMsg("CROSS-UNIT GATE: Enemy Healer stunned (4s) + Target at 42% -> KILL WINDOW OPEN!");
+}
+
+function scenarioReset() {
+  enemies.forEach((e, i) => {
+    e.targetingMe = false; e.casting = false; e.castElapsed = 0; e.ccRem = 0;
+    uiSlots[i].btnTgt.classList.remove("active");
+  });
+  enemies[0].hp = 0.72; uiSlots[0].slHp.value = 72;
+  logMsg("Arena reset.");
+}
+
+function testIllegalCount() {
+  const secretTargetingMe = makeSecret(enemies[0].targetingMe);
+  try {
+    let count = 0;
+    // Deliberately try to count secret booleans in Lua/addon code:
+    count = count + (secretTargetingMe ? 1 : 0);
+    // Force primitive conversion like Lua arithmetic/branching:
+    const bad = secretTargetingMe + 1;
+    logMsg("unexpected " + bad + count);
+  } catch (err) {
+    logMsg(`BLOCKED -> ${err.name}: ${err.message}`, true);
+  }
+}
+
+// === 20Hz RENDER LOOP (ZERO READS OF SECRETBOX) ===
+setInterval(() => {
+  for (const s of uiSlots) {
+    const e = s.e;
+    if (e.casting) {
+      e.castElapsed += 0.025;
+      if (e.castElapsed >= e.fakeCancelAt) {
+        if (e.fakeCancelAt < 0.99) logMsg(`${e.name} canceled fake-cast at ${Math.round(e.castElapsed * 100)}% — bait dodged!`);
+        e.casting = false;
+        e.castElapsed = 0;
+      }
+    }
+    if (e.ccRem > 0) e.ccRem = Math.max(0, e.ccRem - 0.05);
+
+    // Wrap enemy values in strict SecretBox
+    const sTargetingMe = makeSecret(e.targetingMe);
+    const sHp = makeSecret(e.hp);
+    const sPurge = makeSecret(e.purgeBuff);
+
+    // 1) Sniper pip + GPU ADD screen-edge vignette slice
+    Engine.setAlphaFromBool(s.pipAmber, sTargetingMe, 1, 0);
+    Engine.setAlphaFromBool(s.vig, sTargetingMe, 1, 0);
+    Engine.setAlphaFromBool(s.pipCastT, sTargetingMe, 1, 0);
+    Engine.setAlpha(s.pipCastC, e.casting ? 1 : 0);
+
+    // 2) Nameplate kill-beacons
+    Engine.setWidthPct(s.hpFill, sHp);
+    Engine.setAlpha(s.bKill, CURVES.exec20.eval(sHp));
+    Engine.setAlphaFromBool(s.bPurge, sPurge, 1, 0);
+    // C_LossOfControl count is readable in combat
+    s.bCc.style.opacity = e.ccRem > 0 ? "1" : "0";
+    s.bCc.textContent = e.ccRem > 0 ? `STUN ${e.ccRem.toFixed(1)}s` : "STUNNED";
+  }
+
+  // Anti-Fake-Cast Interrupt Coach on Target (enemies[0])
+  const tgt = enemies[0];
+  const sElapsed = makeSecret(tgt.castElapsed);
+  const sUnint = makeSecret(tgt.unint);
+  Engine.setWidthPct(document.getElementById("castFill"), tgt.casting ? sElapsed : 0);
+  Engine.setAlpha(document.getElementById("kCasting"), tgt.casting ? 1 : 0);
+  Engine.setAlphaFromBool(document.getElementById("kKickable"), sUnint, 0, 1);
+  Engine.setAlpha(document.getElementById("kReady"), 1);
+  Engine.setAlpha(document.getElementById("kCommitted"), CURVES.committed.eval(sElapsed));
+
+  // Cross-Unit Kill Window: Focus Healer (enemies[4]) CC'd + Target <55% HP + Burst Ready
+  const healer = enemies[4];
+  Engine.setAlpha(document.getElementById("kwHealer"), healer.ccRem > 0 ? 1 : 0);
+  Engine.setAlpha(document.getElementById("kwTarget"), CURVES.hurt55.eval(makeSecret(tgt.hp)));
+  Engine.setAlpha(document.getElementById("kwBurst"), 1);
+  Engine.setWidthPct(document.getElementById("kwBarFill"), makeSecret(healer.ccRem / 4.0));
+}, 50);
+
+logMsg("SixthSense PvP sandbox armed. Try '3 Enemies Swap To You!' or 'Enemy Fake-Casts'.");
+</script>
+</body>
+</html>
