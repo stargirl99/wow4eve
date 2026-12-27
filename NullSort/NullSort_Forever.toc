@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: NullSort
+## Notes: O(N) GPU argmin/min/max spotlight and O(N^2) parallel hardware sorting network over secret values with zero Lua comparisons
+## Author: April
+## Version: 0.1.0
+## AllowLoadGameType: standard, camelot
+## X-Game: Camelot
+## SavedVariables: NullSortDB
+
+Core.lua
+GPUSortEngine.lua
+NullSortHUD.lua

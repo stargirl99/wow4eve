@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NullSort — GPU Secret-Value Sorting Network & Argmin Spotlight</title>
+<style>
+  :root {
+    --bg: #06080d;
+    --panel: #0d111a;
+    --panel-2: #141a28;
+    --border: #232d42;
+    --text: #e6ecf6;
+    --muted: #8290ab;
+    --cyan: #22d3ee;
+    --crimson: #f43f5e;
+    --emerald: #29d68f;
+    --amber: #f59e24;
+    --mask: #090c13;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(circle at 20% 0%, #0f2131 0%, var(--bg) 58%);
+    color: var(--text);
+    font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    min-height: 100vh;
+    padding: 24px;
+  }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .wrap {
+    max-width: 1120px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 480px 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+  @media (max-width: 940px) { .wrap { grid-template-columns: 1fr; } }
+
+  /* Left: Simulated WoW Forever NullSort HUD */
+  .hud {
+    background: #070a10;
+    border: 1px solid #264559;
+    border-radius: 8px;
+    padding: 14px;
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.72);
+  }
+  .hud-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  .badge {
+    color: var(--cyan);
+    background: rgba(34, 211, 238, 0.12);
+    border: 1px solid rgba(34, 211, 238, 0.4);
+    padding: 2px 7px;
+    border-radius: 3px;
+    font-weight: 700;
+  }
+  .sec-lbl {
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    margin: 12px 0 5px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  /* 1) Global Min vs Global Max Spread Meter */
+  .spread-box {
+    background: var(--mask);
+    border: 1px solid var(--border);
+    height: 36px;
+    display: grid;
+    grid-template-rows: 1fr 1fr;
+    overflow: hidden;
+  }
+  .spread-rail {
+    position: relative;
+    overflow: hidden;
+  }
+  .spread-rail + .spread-rail { border-top: 1px solid #1b2232; }
+  .min-base {
+    position: absolute;
+    inset: 0;
+    background: var(--crimson);
+    z-index: 1;
+  }
+  .rev-mask {
+    position: absolute;
+    top: 0; right: 0; bottom: 0;
+    width: 0%;
+    background: var(--mask);
+    z-index: 3;
+    transition: background 180ms;
+  }
+  .xray .rev-mask {
+    background: rgba(139, 92, 246, 0.24);
+    border-left: 1px solid rgba(196, 181, 253, 0.75);
+  }
+  .fwd-bar {
+    position: absolute;
+    top: 0; left: 0; bottom: 0;
+    width: 0%;
+    background: var(--emerald);
+    z-index: 1;
+  }
+  .rail-txt {
+    position: relative;
+    z-index: 5;
+    font-size: 9px;
+    padding: 3px 6px;
+    color: rgba(255, 255, 255, 0.85);
+    text-shadow: 0 1px 2px #000;
+  }
+
+  /* 2) O(N) GPU Argmin Spotlight */
+  .argmin-box {
+    display: grid;
+    grid-template-columns: 72px 1fr;
+    background: var(--mask);
+    border: 1px solid var(--border);
+    padding: 4px;
+    gap: 4px;
+  }
+  .argmin-labels {
+    display: grid;
+    grid-template-rows: repeat(5, 24px);
+    gap: 3px;
+  }
+  .argmin-lbl {
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    padding-left: 4px;
+    color: #cbd5e1;
+  }
+  .argmin-track {
+    position: relative;
+    height: 132px; /* 5*24 + 4*3 */
+    background: #06080e;
+    overflow: hidden;
+  }
+  .argmin-rows {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-rows: repeat(5, 24px);
+    gap: 3px;
+  }
+  .pos-row {
+    position: relative;
+    height: 24px;
+    background: rgba(255, 255, 255, 0.02);
+  }
+  .pos-bar {
+    position: absolute;
+    top: 2px; bottom: 2px; left: 0;
+    width: 0%;
+    background: rgba(244, 63, 94, 0.24);
+  }
+  .pos-beacon {
+    position: absolute;
+    top: 0; bottom: 0; right: 0;
+    width: 6px;
+    background: #ff2e4d;
+    box-shadow: 0 0 10px #ff2e4d, 0 0 3px #fff;
+  }
+  .argmin-masks {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+  }
+
+  /* 3) O(N^2) Parallel GPU Hardware Sorting Matrix */
+  .mat-box {
+    background: var(--mask);
+    border: 1px solid var(--border);
+    padding: 6px;
+  }
+  .mat-head, .mat-row {
+    display: grid;
+    grid-template-columns: 62px repeat(5, 1fr);
+    gap: 3px;
+    margin-bottom: 3px;
+    align-items: center;
+  }
+  .mat-head {
+    font-size: 9px;
+    color: var(--muted);
+    text-align: center;
+  }
+  .mat-rlbl {
+    font-size: 10px;
+    font-weight: 700;
+    color: #cbd5e1;
+  }
+  .mat-cell {
+    position: relative;
+    height: 18px;
+    background: #0d111a;
+    border: 1px solid #1c2436;
+    overflow: hidden;
+  }
+  .mat-cell.diag {
+    background: repeating-linear-gradient(
+      -45deg,
+      rgba(148, 163, 184, 0.07),
+      rgba(148, 163, 184, 0.07) 4px,
+      transparent 4px,
+      transparent 8px
+    );
+  }
+  .m-val {
+    position: absolute;
+    top: 0; left: 0; bottom: 0;
+    background: var(--crimson);
+    z-index: 1;
+    width: 0%;
+  }
+  .m-mask {
+    position: absolute;
+    top: 0; left: 0; bottom: 0;
+    background: #0d111a;
+    z-index: 2;
+    width: 0%;
+  }
+
+  /* Right Controls */
+  .ctrl {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+  }
+  h1 { margin: 0 0 6px; font-size: 18px; }
+  .sub { margin: 0 0 14px; font-size: 12px; color: var(--muted); line-height: 1.55; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  button {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 7px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--cyan); }
+  button.xray-on { background: rgba(139, 92, 246, 0.25); border-color: #c4b5fd; color: #ede9fe; }
+  button.danger { border-color: rgba(244, 63, 94, 0.55); color: #fda4af; }
+
+  .sliders { display: grid; gap: 10px; margin-bottom: 14px; }
+  .sl-row {
+    background: #090c13;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 8px 10px;
+  }
+  .sl-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    margin-bottom: 4px;
+  }
+  input[type="range"] { width: 100%; accent-color: var(--cyan); }
+
+  .proof {
+    background: #080b12;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 10px;
+    font-size: 11px;
+    color: #b7c4db;
+    line-height: 1.55;
+    margin-bottom: 12px;
+  }
+  .audit {
+    background: #080b12;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 10px;
+    font-size: 11px;
+  }
+  .log {
+    margin-top: 6px;
+    max-height: 85px;
+    overflow-y: auto;
+    color: #9fb0cc;
+    border-top: 1px solid #1b2434;
+    padding-top: 6px;
+  }
+  .err { color: var(--crimson); }
+  .ok  { color: var(--emerald); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- LEFT: SIMULATED WOW FOREVER NULLSORT HUD -->
+  <div class="hud" id="hudRoot">
+    <div class="hud-top mono">
+      <span>NULLSORT // GPU SECRET SORTING NETWORK</span>
+      <span class="badge" id="modeTag">PARTY MODE</span>
+    </div>
+
+    <div class="sec-lbl mono">
+      <span>1. GLOBAL MIN vs GLOBAL MAX (SINGLE-TARGET vs AOE HEAL)</span>
+      <span>O(N)</span>
+    </div>
+    <div class="spread-box mono">
+      <div class="spread-rail" id="minRail">
+        <div class="min-base"></div>
+        <div class="rail-txt">GLOBAL MIN: min(H1..H5)</div>
+      </div>
+      <div class="spread-rail" id="maxRail">
+        <div class="rail-txt">GLOBAL MAX: max(H1..H5)</div>
+      </div>
+    </div>
+
+    <div class="sec-lbl mono">
+      <span>2. ARGMIN SPOTLIGHT (ONLY LOWEST-HP BEACON SURVIVES!)</span>
+      <span>U [Hj, 1] MASK</span>
+    </div>
+    <div class="argmin-box">
+      <div class="argmin-labels mono" id="argLabels"></div>
+      <div class="argmin-track">
+        <div class="argmin-rows" id="argRows"></div>
+        <div class="argmin-masks" id="argMasks"></div>
+      </div>
+    </div>
+
+    <div class="sec-lbl mono">
+      <span>3. O(N^2) HARDWARE SORT MATRIX (0 LIT = #1 LOWEST, 4 = #5)</span>
+      <span>FULL RANK</span>
+    </div>
+    <div class="mat-box mono" id="matBox"></div>
+  </div>
+
+  <!-- RIGHT: CONTROLS & X-RAY TOGGLE -->
+  <div class="ctrl">
+    <h1>NullSort — GPU Sorting Over Secret Values</h1>
+    <p class="sub">
+      <b>What it is:</b> A WoW Forever (<code>16001</code>) hardware sorting engine that finds <code>min(H)</code>,
+      <code>max(H)</code>, <code>argmin(H)</code> (the single lowest-HP player), and the full 1st–5th rank order
+      across 5 secret health values using <b>zero Lua comparisons or <code>table.sort</code></b>.<br>
+      <b>In-game advantage:</b> (1) Instantly locks onto the single lowest-HP teammate to heal or lowest-HP enemy to
+      finish even when sorting secret values is banned, (2) distinguishes single-target emergencies (wide Min/Max
+      spread) from AoE heal moments (tight low spread) in 0.1s, and (3) produces a complete priority rank order
+      purely on the GPU.
+    </p>
+
+    <div class="btn-row">
+      <button id="xrayBtn" onclick="toggleXray()">X-Ray Mask (See How It Works)</button>
+      <button onclick="presetSingleTarget()">Single-Target Crisis</button>
+      <button onclick="presetAoE()">AoE Raid Rot</button>
+      <button onclick="presetShuffle()">Randomize Secret HPs</button>
+      <button onclick="toggleMode()">Flip Party / Enemy Mode</button>
+    </div>
+
+    <div class="sliders" id="sliders"></div>
+
+    <div class="proof mono">
+      <b>Why this works (the math Blizzard didn't expect):</b><br>
+      • Linear curve <code>INVERT(x) = 1 - x</code> turns secret <code>H_j</code> into <code>1 - H_j</code> C-side.<br>
+      • A reverse-filled opaque bar of width <code>1 - H_j</code> covers <code>[H_j, 1]</code>.<br>
+      • Stacking all 5 opaque masks forms the exact union <code>[min(H_1..H_5), 1]</code> — physically erasing
+      every player's beacon except the true global minimum!
+    </div>
+
+    <div class="audit mono">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span class="ok">SECRETBOX SANDBOX: 0 COMPARISONS IN CODE</span>
+        <button class="danger" style="padding:2px 8px;font-size:10px" onclick="testIllegalSort()">
+          Test Illegal table.sort()
+        </button>
+      </div>
+      <div class="log" id="logBox"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// === STRICT SECRETVALUE SANDBOX ===
+const ENGINE_KEY = Symbol("BlizzardEngine");
+class SecretValueError extends Error {
+  constructor(m) { super(m); this.name = "SecretValueError"; }
+}
+function makeSecret(raw) {
+  return new Proxy({ [ENGINE_KEY]: raw }, {
+    get(t, p) {
+      if (p === ENGINE_KEY) return t[ENGINE_KEY];
+      if (p === Symbol.toPrimitive) {
+        return () => { throw new SecretValueError("attempt to compare/sort secret values"); };
+      }
+      throw new SecretValueError(`blocked read of '${String(p)}' on secret value`);
+    }
+  });
+}
+function unwrap(v) { return (v && typeof v === "object" && ENGINE_KEY in v) ? v[ENGINE_KEY] : v; }
+
+// C_CurveUtil Linear Inversion Curve: (0 -> 1, 1 -> 0)
+function evalInvertCurveEngine(secretH) {
+  return makeSecret(1.0 - Number(unwrap(secretH)));
+}
+
+const EngineSink = {
+  setWidth(el, secretFrac) {
+    const pct = Math.max(0, Math.min(1, Number(unwrap(secretFrac)))) * 100;
+    el.style.width = pct.toFixed(2) + "%";
+  }
+};
+
+let isEnemyMode = false;
+const PARTY_NAMES = ["TANK", "MAGE", "ROGUE", "LOCK", "PRIEST"];
+const ENEMY_NAMES = ["E1:WAR", "E2:MAGE", "E3:ROG", "E4:LOCK", "E5:HEAL"];
+const rawHPs = [0.64, 0.48, 0.22, 0.79, 0.86];
+
+function getNames() { return isEnemyMode ? ENEMY_NAMES : PARTY_NAMES; }
+
+function logMsg(msg, isErr = false) {
+  const b = document.getElementById("logBox");
+  const d = document.createElement("div");
+  d.className = isErr ? "err" : "";
+  d.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+  b.prepend(d);
+}
+
+// Build DOM elements for Min/Max, Argmin Spotlight, Rank Matrix, and Sliders
+const minRail = document.getElementById("minRail");
+const maxRail = document.getElementById("maxRail");
+const argLabels = document.getElementById("argLabels");
+const argRows = document.getElementById("argRows");
+const argMasks = document.getElementById("argMasks");
+const matBox = document.getElementById("matBox");
+const sliderHost = document.getElementById("sliders");
+
+const minMaskEls = [];
+const maxBarEls = [];
+const argLabelEls = [];
+const argPosEls = [];
+const argMaskEls = [];
+const sliderEls = [];
+const sliderValEls = [];
+const sliderNameEls = [];
+
+for (let i = 0; i < 5; i++) {
+  const mm = document.createElement("div");
+  mm.className = "rev-mask";
+  minRail.appendChild(mm);
+  minMaskEls.push(mm);
+
+  const mb = document.createElement("div");
+  mb.className = "fwd-bar";
+  maxRail.appendChild(mb);
+  maxBarEls.push(mb);
+
+  const lbl = document.createElement("div");
+  lbl.className = "argmin-lbl";
+  argLabels.appendChild(lbl);
+  argLabelEls.push(lbl);
+
+  const row = document.createElement("div");
+  row.className = "pos-row";
+  row.innerHTML = '<div class="pos-bar"><div class="pos-beacon"></div></div>';
+  argRows.appendChild(row);
+  argPosEls.push(row.querySelector(".pos-bar"));
+
+  const am = document.createElement("div");
+  am.className = "rev-mask";
+  argMasks.appendChild(am);
+  argMaskEls.push(am);
+
+  const sl = document.createElement("div");
+  sl.className = "sl-row mono";
+  sl.innerHTML = `
+    <div class="sl-top">
+      <span class="sl-name"></span>
+      <span class="sl-val"></span>
+    </div>
+    <input type="range" min="4" max="100" value="${Math.round(rawHPs[i] * 100)}">
+  `;
+  const inp = sl.querySelector("input");
+  inp.oninput = () => {
+    rawHPs[i] = Number(inp.value) / 100;
+    render();
+  };
+  sliderHost.appendChild(sl);
+  sliderEls.push(inp);
+  sliderValEls.push(sl.querySelector(".sl-val"));
+  sliderNameEls.push(sl.querySelector(".sl-name"));
+}
+
+// Build 5x5 Rank Matrix
+const matHead = document.createElement("div");
+matHead.className = "mat-head";
+matHead.innerHTML = '<span>ROW &gt; COL</span>' + [0,1,2,3,4].map(() => '<span class="mh"></span>').join("");
+matBox.appendChild(matHead);
+const matHeadEls = Array.from(matHead.querySelectorAll(".mh"));
+
+const matRowLabelEls = [];
+const matCells = [];
+for (let i = 0; i < 5; i++) {
+  matCells[i] = [];
+  const row = document.createElement("div");
+  row.className = "mat-row";
+  const rl = document.createElement("span");
+  rl.className = "mat-rlbl";
+  row.appendChild(rl);
+  matRowLabelEls.push(rl);
+
+  for (let j = 0; j < 5; j++) {
+    const cell = document.createElement("div");
+    cell.className = "mat-cell" + (i === j ? " diag" : "");
+    cell.innerHTML = '<div class="m-val"></div><div class="m-mask"></div>';
+    row.appendChild(cell);
+    matCells[i][j] = {
+      val: cell.querySelector(".m-val"),
+      mask: cell.querySelector(".m-mask"),
+    };
+  }
+  matBox.appendChild(row);
+}
+
+// === ADDON RENDER LOOP (ZERO COMPARISONS ON SECRETBOX) ===
+function render() {
+  const names = getNames();
+  document.getElementById("modeTag").textContent = isEnemyMode ? "ENEMY KILL MODE" : "PARTY HEAL MODE";
+
+  // Wrap all 5 HPs in strict SecretBox + C-side INVERT(H) = 1 - H
+  const sHPs = rawHPs.map((h) => makeSecret(h));
+  const sInvs = sHPs.map((sh) => evalInvertCurveEngine(sh));
+
+  for (let i = 0; i < 5; i++) {
+    argLabelEls[i].textContent = names[i];
+    matRowLabelEls[i].textContent = names[i];
+    matHeadEls[i].textContent = names[i];
+    sliderNameEls[i].textContent = names[i];
+    sliderValEls[i].textContent = Math.round(rawHPs[i] * 100) + "% (Secret)";
+
+    // 1) Global Min (reverse masks) & Global Max (forward bars)
+    EngineSink.setWidth(minMaskEls[i], sInvs[i]);
+    EngineSink.setWidth(maxBarEls[i], sHPs[i]);
+
+    // 2) Argmin Spotlight: beacon at H_i underneath union of reverse masks U [H_j, 1]
+    EngineSink.setWidth(argPosEls[i], sHPs[i]);
+    EngineSink.setWidth(argMaskEls[i], sInvs[i]);
+
+    // 3) O(N^2) Rank Matrix: cell (i, j) shows max(0, H_i - H_j)
+    for (let j = 0; j < 5; j++) {
+      if (i === j) {
+        EngineSink.setWidth(matCells[i][j].val, 0);
+        EngineSink.setWidth(matCells[i][j].mask, 0);
+      } else {
+        EngineSink.setWidth(matCells[i][j].val, sHPs[i]);
+        EngineSink.setWidth(matCells[i][j].mask, sHPs[j]);
+      }
+    }
+  }
+}
+
+function toggleXray() {
+  const hud = document.getElementById("hudRoot");
+  const btn = document.getElementById("xrayBtn");
+  const on = hud.classList.toggle("xray");
+  btn.classList.toggle("xray-on", on);
+  logMsg(on ? "X-RAY ON: showing the 5 reverse masks [Hj, 1] erasing non-minimum rows." : "X-RAY OFF: opaque GPU masking active.");
+}
+
+function presetSingleTarget() {
+  const vals = [0.92, 0.88, 0.16, 0.94, 0.85];
+  vals.forEach((v, i) => { rawHPs[i] = v; sliderEls[i].value = Math.round(v * 100); });
+  logMsg("Loaded Single-Target Crisis: huge Min/Max spread, 1 survivor beacon!");
+  render();
+}
+
+function presetAoE() {
+  const vals = [0.39, 0.44, 0.41, 0.46, 0.36];
+  vals.forEach((v, i) => { rawHPs[i] = v; sliderEls[i].value = Math.round(v * 100); });
+  logMsg("Loaded AoE Raid Rot: tight Min/Max spread -> group heal needed!");
+  render();
+}
+
+function presetShuffle() {
+  for (let i = 0; i < 5; i++) {
+    rawHPs[i] = Math.round((0.12 + Math.random() * 0.84) * 100) / 100;
+    sliderEls[i].value = Math.round(rawHPs[i] * 100);
+  }
+  logMsg("Randomized all 5 secret HPs — GPU re-sorted instantly with 0 comparisons.");
+  render();
+}
+
+function toggleMode() {
+  isEnemyMode = !isEnemyMode;
+  logMsg("Switched to " + (isEnemyMode ? "Enemy Kill-Target Mode" : "Party Heal-Target Mode"));
+  render();
+}
+
+function testIllegalSort() {
+  const secretList = rawHPs.map((h) => makeSecret(h));
+  try {
+    secretList.sort((a, b) => a - b);
+  } catch (err) {
+    logMsg(`BLOCKED -> ${err.name}: ${err.message}`, true);
+  }
+}
+
+logMsg("NullSort booted. Drag sliders or click 'X-Ray Mask' to see the reverse-mask union.");
+render();
+</script>
+</body>
+</html>

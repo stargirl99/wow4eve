@@ -80,11 +80,12 @@
   /* Addon Selector Cards */
   .cards {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 14px;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
     margin-bottom: 18px;
   }
-  @media (max-width: 900px) { .cards { grid-template-columns: 1fr; } }
+  @media (max-width: 1080px) { .cards { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 640px) { .cards { grid-template-columns: 1fr; } }
 
   .card {
     background: var(--panel);
@@ -121,6 +122,7 @@
   .p-raid { color: var(--emerald); background: rgba(41, 214, 143, 0.13); border: 1px solid rgba(41, 214, 143, 0.35); }
   .p-calc { color: var(--cyan); background: rgba(56, 189, 248, 0.13); border: 1px solid rgba(56, 189, 248, 0.35); }
   .p-pvp  { color: #fda4af; background: rgba(244, 63, 94, 0.14); border: 1px solid rgba(244, 63, 94, 0.4); }
+  .p-sort { color: #e9d5ff; background: rgba(192, 132, 252, 0.15); border: 1px solid rgba(192, 132, 252, 0.45); }
   .card-desc {
     margin: 0;
     font-size: 12px;
@@ -263,7 +265,25 @@
   </header>
 
   <div class="cards" id="cardGrid">
-    <div class="card active" data-key="sixth" onclick="selectDemo('sixth')">
+    <div class="card active" data-key="nullsort" onclick="selectDemo('nullsort')">
+      <div>
+        <div class="card-top">
+          <span class="card-title">NullSort</span>
+          <span class="pill p-sort mono">GPU SORT</span>
+        </div>
+        <p class="card-desc">
+          Breaks the "can't sort secret HP" wall: computes <code>min(H)</code>, <code>max(H)</code>,
+          <code>argmin(H)</code> (the single lowest-HP player), and a full <code>O(N^2)</code> hardware
+          sorting matrix via reverse-filled opaque <code>StatusBar</code> unions.
+        </p>
+      </div>
+      <div class="card-foot mono">
+        <span style="color:#e9d5ff">Click to test GPU Sort</span>
+        <a href="NullSort/preview/nullsort.html" target="_blank" onclick="event.stopPropagation()">Fullscreen ↗</a>
+      </div>
+    </div>
+
+    <div class="card" data-key="sixth" onclick="selectDemo('sixth')">
       <div>
         <div class="card-top">
           <span class="card-title">SixthSense</span>
@@ -343,7 +363,7 @@
   <div class="notes">
     <div class="note-box">
       <h3>Testing the Actual Lua Addons in WoW Forever</h3>
-      Copy any folder (<code>SixthSense/</code>, <code>SpectreHUD/</code>, <code>ChronoPulse/</code>, or the base
+      Copy any folder (<code>NullSort/</code>, <code>SixthSense/</code>, <code>SpectreHUD/</code>, <code>ChronoPulse/</code>, or the base
       <a href="https://github.com/stargirl99/wow4eve/tree/main/PhantomLogic" target="_blank" rel="noopener"><code>PhantomLogic/</code></a> circuit engine)
       into <code>_forever_/Interface/AddOns/</code>. Every addon ships with a <code>_Forever.toc</code> targeting
       <code>Interface: 16001</code> and <code>AllowLoadGameType: standard, camelot</code>.
@@ -359,6 +379,18 @@
 
 <script>
 const DEMOS = {
+  nullsort: {
+    title: "LIVE SANDBOX: NullSort — O(N) GPU Argmin Spotlight & O(N^2) Hardware Sort",
+    src: "NullSort/preview/nullsort.html",
+    repo: "https://github.com/stargirl99/wow4eve/tree/main/NullSort",
+    aboutTitle: "About NullSort (GPU Secret Sorting Network)",
+    about: "Computes exact global min, global max, argmin (who has the lowest HP), and a full 5x5 pairwise rank sort over 5 secret health values without calling table.sort or comparing a single number in Lua — using a linear (1 - x) curve and reverse-filled opaque StatusBar set unions.",
+    advantages: [
+      "<strong>Instant Lowest-HP Spotlight (O(N) argmin):</strong> Physically erases every player above min(H1..H5) with a shared reverse-mask union so ONLY the single lowest-HP ally (to heal) or enemy (to kill) keeps a glowing beacon on screen.",
+      "<strong>Single-Target vs. AoE Heal Detector:</strong> Displays exact global min(H) directly above global max(H) — wide spread means one person is dying (single-target heal), tight low spread means everyone is rotting (AoE group heal).",
+      "<strong>Complete 1st-to-5th Hardware Sort:</strong> The 5x5 comparator matrix shows every unit's exact rank (0 lit cells = #1 lowest HP, 4 lit = #5 highest) purely on the GPU, plus an X-Ray toggle to inspect the mask union live."
+    ]
+  },
   sixth: {
     title: "LIVE SANDBOX: SixthSense — 5v5 Arena Tactical Radar",
     src: "SixthSense/preview/pvp_radar.html",
@@ -414,7 +446,7 @@ function selectDemo(key) {
   document.getElementById("briefAdvList").innerHTML = d.advantages.map((a) => `<li>${a}</li>`).join("");
 }
 
-selectDemo("sixth");
+selectDemo("nullsort");
 </script>
 </body>
 </html>
