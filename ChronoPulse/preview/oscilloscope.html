@@ -345,9 +345,12 @@
   <div class="ctrl">
     <h1>ChronoPulse Live Oscilloscope</h1>
     <p class="sub">
-      Computes a <b>rolling 6s medical EKG</b>, <b>first derivative (<code>dH/dt</code>)</b>, and a
-      <b>chaos-theory 2D Time-To-Die trajectory</b> purely by storing opaque <code>SecretBox</code> handles
-      in a ring buffer and passing them to nested vertical/horizontal progress bars. Zero Lua math.
+      <b>What it is:</b> A WoW Forever (<code>16001</code>) analog-calculus health monitor that stores opaque secret HP
+      samples in a ring buffer to draw a 6s EKG, a 2s damage/heal velocity bar, and a 2D phase-space comet.<br>
+      <b>In-game advantage:</b> (1) Predict lethal tank crashes <b>before</b> health hits zero — when the 2D comet dives
+      into the red <code>y &lt; 0.5x</code> wedge, the target dies in &lt;2 seconds at current burn speed so healers
+      can pre-pop externals early, (2) distinguish sudden burst spikes from steady bleed damage instantly, and
+      (3) visualize boss burn-phase speed without combat log access.
     </p>
 
     <div class="btn-grid">

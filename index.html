@@ -136,6 +136,40 @@
     border-top: 1px solid #1c2233;
   }
 
+  /* Active Addon In-Game Advantage Briefing */
+  .brief-box {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+    display: grid;
+    grid-template-columns: 1fr 1.35fr;
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 820px) { .brief-box { grid-template-columns: 1fr; } }
+  .brief-box h2 {
+    margin: 0 0 6px;
+    font-size: 14px;
+    color: var(--text);
+  }
+  .brief-box p {
+    margin: 0;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.55;
+  }
+  .adv-list {
+    margin: 0;
+    padding-left: 16px;
+    font-size: 12px;
+    color: #cbd5e1;
+    line-height: 1.55;
+  }
+  .adv-list li { margin-bottom: 4px; }
+  .adv-list strong { color: var(--emerald); }
+
   /* Live Embedded Stage */
   .stage-wrap {
     background: #06070c;
@@ -284,6 +318,17 @@
     </div>
   </div>
 
+  <div class="brief-box" id="briefBox">
+    <div>
+      <h2 id="briefWhatTitle">About SixthSense</h2>
+      <p id="briefWhatText"></p>
+    </div>
+    <div>
+      <h2>In-Game Advantage Over Other Players</h2>
+      <ul class="adv-list" id="briefAdvList"></ul>
+    </div>
+  </div>
+
   <div class="stage-wrap">
     <div class="stage-bar mono">
       <span id="stageTitle">LIVE SANDBOX: SixthSense — 5v5 Arena Tactical Radar</span>
@@ -318,16 +363,39 @@ const DEMOS = {
     title: "LIVE SANDBOX: SixthSense — 5v5 Arena Tactical Radar",
     src: "SixthSense/preview/pvp_radar.html",
     repo: "https://github.com/stargirl99/wow4eve/tree/main/SixthSense",
+    aboutTitle: "About SixthSense (PvP Tactical Suite)",
+    about: "A zero-branch PvP awareness HUD built for WoW Forever's secret-value restrictions. Tracks incoming enemy target locks, filters out caster fake-cast bait, correlates enemy healer CC with kill targets, and tags enemy nameplates with execute/purge/stun beacons.",
+    advantages: [
+      "<strong>Instant Focus-Swap Detection:</strong> GPU additive-blend screen edges brighten with every enemy targeting you (1 = faint, 3+ = bright alarm) so you pop defensives before a coordinated swap lands.",
+      "<strong>Fake-Cast Immunity:</strong> Ignores the first 35% of enemy casts (bait window) and flashes KICK NOW only once the caster commits — stopping wasted interrupts.",
+      "<strong>Zero-Tunnel-Vision Kill Windows:</strong> Cross-correlates your /focus healer's stun with your target's HP (&lt;55%) and burst CD so you send burst the exact second a kill opens.",
+      "<strong>Fast Target Swaps &amp; Open-World Ambush Audio:</strong> Spot &lt;20% execute targets and stealable buffs across all visible nameplates immediately, plus audio pings in open-world PvP."
+    ]
   },
   spectre: {
     title: "LIVE SANDBOX: SpectreHUD — Raid / Healer / Duel Cockpit",
     src: "SpectreHUD/preview/sandbox.html",
     repo: "https://github.com/stargirl99/wow4eve/tree/main/SpectreHUD",
+    aboutTitle: "About SpectreHUD (Raid, Healer &amp; Duel Cockpit)",
+    about: "An all-in-one combat cockpit that uses masked StatusBar geometry, C_CurveUtil step curves, and SecureUnitButtonTemplate frames to deliver raid pacing, cast-race timing, click-cast party triage, and priority prompts without illegal Lua math.",
+    advantages: [
+      "<strong>Live OOM vs. Kill-Pace Gauge:</strong> Visually subtracts Mana% minus Boss HP% in the GPU so healers and casters know immediately whether to burn max-rank spells or conserve mana (flips to Player HP% vs. Target HP% in 1v1 duels).",
+      "<strong>Cast-Race Clarity:</strong> Stacks your cast timer directly against your target's cast timer so you never finish a slow heal 0.2s after a boss nuke kills the tank.",
+      "<strong>No-Sort Healer Triage &amp; One-Click Healing:</strong> Highlights &lt;30% critical allies, class-filtered dispellable debuffs, and CC'd teammates on right-click-to-heal tiles even when party sorting is blocked.",
+      "<strong>Zero-Hesitation Priority Slot:</strong> Opaque stacked cards surface your highest-urgency button (Defensive &gt; Execute &gt; Filler) instantaneously."
+    ]
   },
   chrono: {
     title: "LIVE SANDBOX: ChronoPulse — Secret EKG & Takens 2D TTD Radar",
     src: "ChronoPulse/preview/oscilloscope.html",
     repo: "https://github.com/stargirl99/wow4eve/tree/main/ChronoPulse",
+    aboutTitle: "About ChronoPulse (Analog Calculus &amp; TTD Radar)",
+    about: "A real-time health-velocity and crash-prediction monitor that stores opaque secret HP samples in a rolling ring buffer and plots them as a 6-second EKG waveform, a 2-second derivative spike meter, and a 2D phase-space trajectory.",
+    advantages: [
+      "<strong>Predict Tank Deaths Before They Happen:</strong> The 2D Takens radar plots (HP 2s ago, HP now) — when the comet dives into the crimson y &lt; 0.5x wedge, the unit will die in &lt;2 seconds at current damage speed, letting healers pre-pop externals early.",
+      "<strong>Spot Burst Spikes vs. Smooth Damage:</strong> The 6s EKG and -dH/dt velocity rail distinguish sudden tank-busters from steady bleed damage at a glance.",
+      "<strong>Boss Burn-Phase Visibility:</strong> Put it on a boss to see exact burst velocity during Heroism/Bloodlust vs. immune/shield phases without needing combat log parsing."
+    ]
   },
 };
 
@@ -341,7 +409,12 @@ function selectDemo(key) {
   document.getElementById("stageTitle").textContent = d.title;
   document.getElementById("btnFull").href = d.src;
   document.getElementById("btnSource").href = d.repo;
+  document.getElementById("briefWhatTitle").textContent = d.aboutTitle;
+  document.getElementById("briefWhatText").textContent = d.about;
+  document.getElementById("briefAdvList").innerHTML = d.advantages.map((a) => `<li>${a}</li>`).join("");
 }
+
+selectDemo("sixth");
 </script>
 </body>
 </html>
